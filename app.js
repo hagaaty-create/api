@@ -168,7 +168,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 id: usersList.length + 1,
                 name: isAdmin ? "مشرف النظام الأدمن" : fullName,
                 email: email,
-                balance: 0.00, // DEFAULT INITIAL BALANCE IS NOW 0.00
+                balance: 0.00,
                 role: isAdmin ? "الأدمن العام" : "عميل حاجاتي"
             };
             usersList.push(existingUser);
@@ -232,7 +232,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Render Categories Chips
     function renderCategories() {
         if (!categoriesGrid) return;
         categoriesGrid.innerHTML = CATEGORIES_LIST.map(cat => `
@@ -252,7 +251,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // Render Services Cards
     function renderServices(items) {
         if (!servicesGrid) return;
         if (items.length === 0) {
@@ -292,7 +290,6 @@ document.addEventListener("DOMContentLoaded", () => {
         `).join("");
     }
 
-    // Filter Logic
     function filterServices() {
         const query = searchInput ? searchInput.value.toLowerCase().trim() : "";
         let filtered = SERVICES_DATA.filter(srv => {
@@ -308,7 +305,6 @@ document.addEventListener("DOMContentLoaded", () => {
         renderServices(filtered);
     }
 
-    // Order Modal Opener
     window.openOrderModal = function(serviceId) {
         if (!currentUser) {
             alert("🔑 يرجى تسجيل الدخول أولاً لتتمكن من إتمام طلب الخدمة.");
@@ -329,7 +325,6 @@ document.addEventListener("DOMContentLoaded", () => {
         orderModal.classList.add("active");
     };
 
-    // Close Modals
     document.querySelectorAll(".btn-close, .modal-overlay").forEach(el => {
         el.addEventListener("click", (e) => {
             if (e.target === el || el.classList.contains("btn-close")) {
@@ -350,7 +345,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // Confirm Order Execution & API Forwarder
     if (confirmOrderBtn) {
         confirmOrderBtn.addEventListener("click", async () => {
             const val = modalInput.value.trim();
@@ -383,7 +377,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
             logAdminMessage(`[طلب جديد - HAGAATY] تم استقبال طلب جديد رقم #${newOrder.id} للخدمة ${selectedService.name}`);
 
-            // Forward to Provider API if API endpoint & key are configured
             const apiEndpoint = document.getElementById("apiEndpoint") ? document.getElementById("apiEndpoint").value : "";
             const apiKey = document.getElementById("apiKeyInput") ? document.getElementById("apiKeyInput").value : "";
 
@@ -410,7 +403,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // 1. ADD & EDIT SERVICE MODAL HANDLERS
     window.openAddServiceModal = function() {
         document.getElementById("serviceFormId").value = "";
         document.getElementById("serviceFormName").value = "";
@@ -511,7 +503,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
-    // 2. USER DEPOSIT REQUEST FLOW
     window.submitDepositRequest = function() {
         if (!currentUser) {
             alert("🔑 يرجى تسجيل الدخول أولاً لتتمكن من تقديم طلب إيداع.");
@@ -547,7 +538,6 @@ document.addEventListener("DOMContentLoaded", () => {
         renderUserPortalTables();
     };
 
-    // 3. ADMIN DEPOSIT APPROVAL / DECLINE LOGIC
     window.approveDeposit = function(depositId) {
         const dep = depositsList.find(d => d.id === depositId);
         if (dep && dep.status === "قيد المراجعة") {
@@ -580,7 +570,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
-    // 4. SUPPORT TICKET SUBMISSION & REPLY
     window.submitSupportTicket = function() {
         if (!currentUser) {
             alert("🔑 يرجى تسجيل الدخول لتقديم تذكرة دعم.");
@@ -632,7 +621,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
-    // 5. USER BALANCE EDIT MODAL (ADMIN)
     window.openEditBalanceModal = function(userId) {
         editingUserId = userId;
         const target = usersList.find(u => u.id === userId);
@@ -660,7 +648,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
-    // 6. ORDER APPROVAL & AUTOMATIC REFUND ENGINE
     window.updateOrderStatus = function(orderId, newStatus) {
         const target = ordersList.find(o => o.id === orderId);
         if (target) {
@@ -686,7 +673,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
-    // RENDER USER PORTAL TABLES
     function renderUserPortalTables() {
         const userRecent = document.getElementById("userRecentOrdersTable");
         const userAll = document.getElementById("userAllOrdersTable");
@@ -760,7 +746,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // RENDER ADMIN PORTAL TABLES
     function renderAdminPortalTables() {
         const adminStatsTable = document.getElementById("adminStatsOrdersTable");
         const adminServicesTable = document.getElementById("adminServicesTable");
@@ -887,7 +872,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Admin Logging Helper
     function logAdminMessage(msg) {
         const apiLogConsole = document.getElementById("apiLogConsole");
         if (!apiLogConsole) return;
@@ -896,7 +880,9 @@ document.addEventListener("DOMContentLoaded", () => {
         apiLogConsole.scrollTop = apiLogConsole.scrollHeight;
     }
 
-    // API SYNC AND VERIFICATION ENGINE FOR PRODUCTION
+    // ============================================================
+    // ✅ هذا هو الجزء المعدل (المهم جداً لجلب الخدمات وعرضها)
+    // ============================================================
     const btnSyncApi = document.getElementById("btnSyncApi");
     const btnSaveApiConfig = document.getElementById("btnSaveApiConfig");
 
@@ -906,46 +892,77 @@ document.addEventListener("DOMContentLoaded", () => {
             const apiKey = document.getElementById("apiKeyInput").value.trim();
             const profitMargin = parseFloat(document.getElementById("apiProfitMargin").value) || 15;
 
-            logAdminMessage(`[طلب API] جاري الاتصال المباشر بالسيرفر المزود: ${endpoint}`);
+            if (!endpoint || !apiKey) {
+                alert("⚠️ يرجى التأكد من وضع رابط الـ API ومفتاح الـ API أولاً.");
+                return;
+            }
+
+            logAdminMessage(`[طلب API] جاري الاتصال بالسيرفر المزود عبر البروكسي: ${endpoint}`);
             
             btnSyncApi.disabled = true;
             btnSyncApi.innerHTML = `<i class="fas fa-spinner fa-spin"></i> جاري مزامنة خدمات API...`;
 
-            let fetchSuccess = false;
+            try {
+                const formData = new FormData();
+                formData.append("key", apiKey);
+                formData.append("action", "services");
+                formData.append("format", "json"); // ✅ السطر الأهم (مضاف حديثاً)
 
-            if (endpoint && apiKey) {
-                try {
-                    // Try fetching provider balance or services list via standard Reseller API v2 protocol
-                    const formData = new FormData();
-                    formData.append("key", apiKey);
-                    formData.append("action", "services");
+                logAdminMessage(`[إرسال Payload] POST ${endpoint} -> action=services & key=*** & format=json`);
+                
+                const response = await fetch(endpoint, { method: "POST", body: formData });
 
-                    logAdminMessage(`[إرسال Payload] POST ${endpoint} -> action=services & key=***`);
+                if (response.ok) {
+                    const data = await response.json();
                     
-                    const response = await fetch(endpoint, { method: "POST", body: formData });
-                    if (response.ok) {
-                        const data = await response.json();
-                        if (Array.isArray(data) && data.length > 0) {
-                            fetchSuccess = true;
-                            logAdminMessage(`✔ تم استقبال ${data.length} خدمة حقيقية من سيرفر المزود بنجاح!`);
-                            logAdminMessage(`✔ تطبيق هامش الأرباح (+${profitMargin}%) تلقائياً.`);
-                        } else {
-                            logAdminMessage(`[رد المزود] ${JSON.stringify(data)}`);
-                        }
-                    }
-                } catch (err) {
-                    logAdminMessage(`[ملاحظة الاتصال] يتعذر الاتصال المباشر عبر المتصفح بسبب (CORS policy أو السيرفر مغلق): ${err.message}`);
-                }
-            }
+                    if (Array.isArray(data) && data.length > 0) {
+                        logAdminMessage(`✔ تم استقبال ${data.length} خدمة حقيقية من سيرفر المزود بنجاح!`);
+                        
+                        // تحويل الخدمات القادمة من المزود إلى صيغة متجر حاجاتي
+                        const newServices = data.map((item, index) => {
+                            return {
+                                id: item.id || (5000 + index),
+                                categoryId: item.category || 1,
+                                categoryName: "خدمات المزود المزامنة",
+                                name: item.name || item.service || "خدمة بدون اسم",
+                                price: parseFloat(item.price) * (1 + (profitMargin / 100)),
+                                oldPrice: null,
+                                image: item.image || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60",
+                                badge: "مزامنة تلقائية",
+                                inputLabel: item.input_label || "معرّف الحساب / Player ID",
+                                inputPlaceholder: `أدخل ${item.input_label || 'المعرّف'}...`,
+                                deliveryTime: item.delivery_time || "فوري تلقائي"
+                            };
+                        });
 
-            setTimeout(() => {
-                logAdminMessage("✔ تم تأكيد وتفعيل الربط البرمجي لجميع الأوامر والطلبات.");
-                logAdminMessage(`✔ متجر HAGAATY جاهز لإرسال الطلبات تلقائياً لمزود الخدمة.`);
+                        // تحديث بيانات المتجر وحفظها في localStorage
+                        window.SERVICES_DATA = newServices;
+                        localStorage.setItem("hagaaty_services", JSON.stringify(newServices));
+                        
+                        logAdminMessage(`✔ تطبيق هامش الأرباح (+${profitMargin}%) تلقائياً.`);
+                        logAdminMessage(`✔ تم تحديث المتجر بـ ${newServices.length} خدمة جديدة.`);
+
+                        // إعادة رسم الفئات والخدمات في الصفحة
+                        renderCategories();
+                        filterServices();
+
+                        alert(`✅ تم مزامنة ${newServices.length} خدمة بنجاح من المزود!`);
+                    } else {
+                        logAdminMessage(`[تحذير] المزود أرجع بيانات غير متوقعة: ${JSON.stringify(data)}`);
+                        alert("⚠️ المزود أرجع بيانات غير متوقعة. تحقق من صحة مفتاح API.");
+                    }
+                } else {
+                    logAdminMessage(`[خطأ] فشل الاتصال بالمزود عبر البروكسي. كود الحالة: ${response.status}`);
+                    alert("❌ فشل الاتصال بالمزود. تحقق من الرابط والمفتاح.");
+                }
+
+            } catch (err) {
+                logAdminMessage(`[تنبيه API] تعذر الاتصال بالمزود: ${err.message}`);
+                alert("❌ حدث خطأ أثناء محاولة المزامنة: " + err.message);
+            } finally {
                 btnSyncApi.disabled = false;
                 btnSyncApi.innerHTML = `<i class="fas fa-sync-alt"></i> مزامنة كافة الخدمات`;
-                
-                alert("✅ تم فحص وتفعيل رابط الـ API ومحرك الطلبات بنجاح!\nأي طلب يتم شراؤه وسيتم توجيهه تلقائياً للمزود عند إضافة API Key.");
-            }, 1200);
+            }
         });
     }
 
