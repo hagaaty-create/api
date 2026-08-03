@@ -920,6 +920,20 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Load cached categories from localStorage if exist (built after last sync)
+    const storedCategories = localStorage.getItem("hagaaty_categories");
+    if (storedCategories) {
+        try {
+            const parsedCats = JSON.parse(storedCategories);
+            if (Array.isArray(parsedCats) && parsedCats.length > 0) {
+                CATEGORIES_LIST.length = 0;
+                parsedCats.forEach(c => CATEGORIES_LIST.push(c));
+            }
+        } catch(e) {
+            console.error("Error restoring cached categories:", e);
+        }
+    }
+
     // ============================================================
     // ✅ جزء مزامنة الـ API المقسم والمنظم
     // ============================================================
@@ -961,37 +975,198 @@ document.addEventListener("DOMContentLoaded", () => {
                 const productsArray = data.products || data || [];
 
                 if (Array.isArray(productsArray) && productsArray.length > 0) {
-                    logAdminMessage(`✔ تم استقبال ${productsArray.length} خدمة حقيقية من سيرفر المزود.`);
-                    
-                    // تحويل وتنسيق الخدمات
+                    logAdminMessage(`✔ تم استقبال ${productsArray.length} خدمة من المزود. جاري المعالجة الذكية...`);
+
+                    // ================================================================
+                    // 🗺️ SMART FRONTEND MAPPER - محرك التحويل الذكي
+                    // ================================================================
+
+                    // --- 1. خريطة الصور الديناميكية بناءً على الكلمات المفتاحية ---
+                    const IMAGE_MAP = [
+                        { keys: ['pubg','ببجي','بابجي','uc','player unknown'],
+                          img: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['free fire','فري فاير','garena','ff'],
+                          img: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['fortnite','فورتنايت'],
+                          img: 'https://images.unsplash.com/photo-1593305841991-05c297ba4575?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['roblox','روبلوكس','robux'],
+                          img: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['mobile legends','موبايل ليجندز','ml','mlbb'],
+                          img: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['tiktok','تيك توك','tikto'],
+                          img: 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['youtube','يوتيوب','yt premium'],
+                          img: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['netflix','نتفليكس'],
+                          img: 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['spotify','سبوتيفاي'],
+                          img: 'https://images.unsplash.com/photo-1614680376573-df3480f0c6ff?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['apple','أبل','itunes','app store'],
+                          img: 'https://images.unsplash.com/photo-1512499617640-c74ae3a79d37?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['google play','جوجل بلاي','google'],
+                          img: 'https://images.unsplash.com/photo-1607252650355-f7fd0460ccdb?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['amazon','أمازون','prime'],
+                          img: 'https://images.unsplash.com/photo-1523474253046-8cd2748b5fd2?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['paypal','بايبال'],
+                          img: 'https://images.unsplash.com/photo-1563013544-824ae1b704d3?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['شام','shamna','sham cash','شامنا'],
+                          img: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['سيم','sim','رقم وهمي','تفعيل','number','activation','otp','verify'],
+                          img: 'https://images.unsplash.com/photo-1601972599720-36938d4ecd31?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['likee','لايكي'],
+                          img: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['instagram','انستقرام','انستغرام'],
+                          img: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['facebook','فيسبوك','fb'],
+                          img: 'https://images.unsplash.com/photo-1563986768494-4dee2763ff3f?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['clash','كلاش'],
+                          img: 'https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['lol','league','ليج'],
+                          img: 'https://images.unsplash.com/photo-1560169897-fc0cdbdfa4d5?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['playstation','سوني','ps4','ps5','psn'],
+                          img: 'https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['xbox','إكسبوكس'],
+                          img: 'https://images.unsplash.com/photo-1621259182978-fbf93132d53d?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['steam','ستيم'],
+                          img: 'https://images.unsplash.com/photo-1625805600651-f7caca65b79d?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['telegram','تيليجرام','تلغرام'],
+                          img: 'https://images.unsplash.com/photo-1614680376408-81e91ffe3db7?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['اشتراك','subscription','premium'],
+                          img: 'https://images.unsplash.com/photo-1558655146-d09347e92766?w=600&auto=format&fit=crop&q=70' },
+                        { keys: ['credit','بطاقة','card','gift','هدية'],
+                          img: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=600&auto=format&fit=crop&q=70' },
+                    ];
+                    const DEFAULT_IMG = 'https://images.unsplash.com/photo-1614064641938-3bbee52942c7?w=600&auto=format&fit=crop&q=70';
+
+                    function getSmartImage(name, categoryName, categoryImg) {
+                        if (categoryImg && categoryImg.trim()) {
+                            return `https://api.alragheb-store.com/${categoryImg}`;
+                        }
+                        const lowerName = (name + ' ' + categoryName).toLowerCase();
+                        for (const entry of IMAGE_MAP) {
+                            if (entry.keys.some(k => lowerName.includes(k))) return entry.img;
+                        }
+                        return DEFAULT_IMG;
+                    }
+
+                    // --- 2. خريطة الشارات (Badges) الذكية ---
+                    function getSmartBadge(name, price, index) {
+                        const lowerName = name.toLowerCase();
+                        if (lowerName.includes('premium') || lowerName.includes('vip')) return '⭐ VIP';
+                        if (price < 1) return '💰 الأرخص';
+                        if (lowerName.includes('شهر') || lowerName.includes('month')) return '📅 شهري';
+                        if (lowerName.includes('سنة') || lowerName.includes('year') || lowerName.includes('annual')) return '📆 سنوي';
+                        if (lowerName.includes('ببجي') || lowerName.includes('pubg')) return '🎮 تسليم فوري';
+                        if (lowerName.includes('free fire') || lowerName.includes('فري فاير')) return '🔥 حصري';
+                        if (index < 5) return '⚡ الأكثر طلباً';
+                        if (index % 7 === 0) return '🏷️ عرض خاص';
+                        if (index % 11 === 0) return '✅ شحن رسمي';
+                        return '🚀 تسليم تلقائي';
+                    }
+
+                    // --- 3. خريطة تحديد القسم من الاسم أو category_name ---
+                    const CATEGORY_KEYWORD_MAP = [
+                        { keys: ['pubg','ببجي','free fire','فري فاير','roblox','روبلوكس','mobile legends','موبايل ليجندز','clash','كلاش','fortnite','lol','league','ليج','playstation','psn','xbox','steam','بلايستيشن','ستيم'],
+                          id: 2, name: 'شحن الألعاب', icon: 'fa-gamepad' },
+                        { keys: ['tiktok','تيك توك','likee','لايكي','bigo','youtube premium','telegram','تيليجرام','instagram','انستقرام','facebook','فيسبوك','snapchat','سناب','twitter','تويتر'],
+                          id: 1, name: 'شحن التطبيقات', icon: 'fa-mobile-alt' },
+                        { keys: ['netflix','نتفليكس','spotify','سبوتيفاي','disney','شاهد','وياك','weyyak','anghami','أنغامي','shahid','prime video','crunchyroll'],
+                          id: 7, name: 'اشتراكات المشاهدة', icon: 'fa-tv' },
+                        { keys: ['رقم وهمي','تفعيل','otp','sms','verify','sim','سيم','activation','number'],
+                          id: 19, name: 'تفعيل الأرقام', icon: 'fa-sms' },
+                        { keys: ['شام','shamna','sham','حوالة','syriatel','سيريتل','mtn','اتصالات','شحن خط','رصيد خط'],
+                          id: 20, name: 'الشام كاش والحوالات', icon: 'fa-money-bill-wave' },
+                        { keys: ['paypal','بايبال','paysera','بايسيرا','payoneer','wise','skrill','credit card','بطاقة بنكية'],
+                          id: 4, name: 'الدفع الإلكتروني', icon: 'fa-credit-card' },
+                        { keys: ['apple','أبل','itunes','google play','جوجل بلاي','amazon','أمازون','steam wallet','gift card','بطاقة هدية','قوقل','ايتونز','ابل'],
+                          id: 5, name: 'المتاجر الرقمية', icon: 'fa-store' },
+                        { keys: ['متابعين','followers','لايكات','likes','views','مشاهدات','اشتراكات','subscribers','سوشل','social'],
+                          id: 37, name: 'السوشل ميديا', icon: 'fa-share-alt' },
+                    ];
+
+                    function getSmartCategory(name, categoryName, parentId) {
+                        const lowerText = (name + ' ' + categoryName).toLowerCase();
+                        for (const cat of CATEGORY_KEYWORD_MAP) {
+                            if (cat.keys.some(k => lowerText.includes(k))) {
+                                return { id: cat.id, name: cat.name, icon: cat.icon };
+                            }
+                        }
+                        // إذا لم تتطابق أي كلمة مفتاحية، نستخدم اسم القسم كما هو
+                        return { id: parentId || 99, name: categoryName || 'خدمات متنوعة', icon: 'fa-bolt' };
+                    }
+
+                    // --- 4. تنفيذ عملية التحويل الكاملة ---
                     const newServices = productsArray.map((item, index) => {
+                        const rawName = item.name || 'خدمة غير معروفة';
+                        const rawCategoryName = item.category_name || '';
+                        const parentId = item.parent_id || 0;
+
+                        const smartCat = getSmartCategory(rawName, rawCategoryName, parentId);
+                        const rawPrice = parseFloat(item.price || item.base_price || 0);
+                        const finalPrice = parseFloat((rawPrice * (1 + profitMargin / 100)).toFixed(2));
+                        const basePrice = item.base_price ? parseFloat((parseFloat(item.base_price) * 1.15).toFixed(2)) : null;
+
                         return {
                             id: item.id || (5000 + index),
-                            categoryId: item.category || item.parent_id || 1,
-                            categoryName: item.category_name || "خدمات المزود المزامنة",
-                            name: item.name || "خدمة غير معروفة",
-                            price: parseFloat(item.price || item.base_price || 0) * (1 + (profitMargin / 100)),
-                            oldPrice: item.base_price ? parseFloat(item.base_price) * 1.2 : null,
-                            image: item.category_img ? `https://api.alragheb-store.com/${item.category_img}` : "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60",
-                            badge: "مزامنة تلقائية",
-                            inputLabel: (item.params && item.params[0]) ? item.params[0] : "معرّف الحساب / Player ID",
-                            inputPlaceholder: `أدخل ${(item.params && item.params[0]) ? item.params[0] : 'المعرف'}...`,
-                            deliveryTime: "فوري تلقائي"
+                            categoryId: smartCat.id,
+                            categoryName: smartCat.name,
+                            name: rawName,
+                            price: finalPrice,
+                            oldPrice: basePrice && basePrice > finalPrice ? basePrice : null,
+                            image: getSmartImage(rawName, rawCategoryName, item.category_img || ''),
+                            badge: getSmartBadge(rawName, finalPrice, index),
+                            inputLabel: (item.params && item.params[0]) ? item.params[0] : 'معرّف الحساب / Player ID',
+                            inputPlaceholder: `أدخل ${(item.params && item.params[0]) ? item.params[0] : 'المعرّف هنا'}...`,
+                            deliveryTime: 'فوري تلقائي',
+                            available: item.available !== false,
+                            productType: item.product_type || 'package',
+                            qtyValues: item.qty_values || null
                         };
                     });
 
-                    // تحديث المصفوفة العامة لحاجاتي بالكامل في مكانها
+                    // --- 5. بناء CATEGORIES_LIST ديناميكياً من الخدمات الفعلية ---
+                    const usedCatIds = new Set(newServices.map(s => s.categoryId));
+                    const usedCatNames = {};
+                    newServices.forEach(s => {
+                        if (!usedCatNames[s.categoryId]) {
+                            usedCatNames[s.categoryId] = { name: s.categoryName };
+                        }
+                    });
+
+                    // دمج الأقسام من الخريطة الثابتة مع المكتشفة ديناميكياً
+                    const builtCategories = [{ id: 0, name: 'الكل', icon: 'fa-th-large', count: newServices.length }];
+                    CATEGORY_KEYWORD_MAP.forEach(cat => {
+                        if (usedCatIds.has(cat.id)) {
+                            const count = newServices.filter(s => s.categoryId === cat.id).length;
+                            builtCategories.push({ id: cat.id, name: cat.name, icon: cat.icon, count });
+                        }
+                    });
+                    // أي قسم ديناميكي غير موجود في الخريطة
+                    usedCatIds.forEach(catId => {
+                        if (!builtCategories.find(c => c.id === catId)) {
+                            const count = newServices.filter(s => s.categoryId === catId).length;
+                            builtCategories.push({ id: catId, name: usedCatNames[catId].name, icon: 'fa-bolt', count });
+                        }
+                    });
+
+                    // تحديث مصفوفة CATEGORIES_LIST في مكانها بشكل ديناميكي
+                    CATEGORIES_LIST.length = 0;
+                    builtCategories.forEach(c => CATEGORIES_LIST.push(c));
+
+                    // --- 6. حفظ وعرض النتائج ---
                     SERVICES_DATA.length = 0;
                     newServices.forEach(srv => SERVICES_DATA.push(srv));
                     localStorage.setItem("hagaaty_services", JSON.stringify(SERVICES_DATA));
+                    localStorage.setItem("hagaaty_categories", JSON.stringify(CATEGORIES_LIST));
 
-                    logAdminMessage(`✔ تم تطبيق نسبة الربح (+${profitMargin}%) وحفظ البيانات.`);
-                    
+                    logAdminMessage(`✔ تم بناء ${CATEGORIES_LIST.length - 1} قسم ديناميكي وتطبيق نسبة الربح (+${profitMargin}%) بنجاح.`);
+                    logAdminMessage(`✔ تم تحديث ${newServices.length} خدمة مع صور وشارات وأقسام ذكية.`);
+
                     // إعادة الرسم المباشر دون الحاجة لإعادة تحميل الصفحة
                     renderCategories();
                     filterServices();
 
-                    if (!silent) alert(`✅ تم مزامنة ${newServices.length} خدمة بنجاح وعرضها مباشرة!`);
+                    if (!silent) alert(`✅ تم مزامنة ${newServices.length} خدمة في ${CATEGORIES_LIST.length - 1} قسم بنجاح!`);
                 } else {
                     logAdminMessage(`[تحذير] لم يرجع المزود أي خدمات أو الرد فارغ.`);
                 }
