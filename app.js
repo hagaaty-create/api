@@ -377,24 +377,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
             logAdminMessage(`[طلب جديد - HAGAATY] تم استقبال طلب جديد رقم #${newOrder.id} للخدمة ${selectedService.name}`);
 
-            const apiEndpoint = document.getElementById("apiEndpoint") ? document.getElementById("apiEndpoint").value : "";
-            const apiKey = document.getElementById("apiKeyInput") ? document.getElementById("apiKeyInput").value : "";
+            const apiEndpoint = document.getElementById("apiEndpoint") ? document.getElementById("apiEndpoint").value.trim() : "";
+            const apiKey = document.getElementById("apiKeyInput") ? document.getElementById("apiKeyInput").value.trim() : "";
 
             if (apiEndpoint && apiKey) {
-                logAdminMessage(`[إرسال API] جاري إرسال الطلب #${newOrder.id} إلى سيرفر المزود (${apiEndpoint})...`);
+                logAdminMessage(`[إرسال API] جاري إرسال الطلب #${newOrder.id} إلى سيرفر المزود عبر البروكسي...`);
                 try {
-                    const formData = new FormData();
-                    formData.append("key", apiKey);
-                    formData.append("action", "add");
-                    formData.append("service", selectedService.id);
-                    formData.append("link", val);
-                    formData.append("quantity", 1);
+                    const orderUuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                        var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                        return v.toString(16);
+                    });
 
-                    const res = await fetch(apiEndpoint, { method: "POST", body: formData });
+                    const targetEndpoint = `client/api/newOrder/${selectedService.id}/params?qty=1&playerId=${encodeURIComponent(val)}&order_uuid=${orderUuid}`;
+
+                    const res = await fetch(apiEndpoint, { 
+                        method: "POST", 
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            endpoint: targetEndpoint,
+                            token: apiKey,
+                            method: 'GET'
+                        }) 
+                    });
+                    
                     const resData = await res.json();
                     logAdminMessage(`[استجابة API المزود] تم الرد بنجاح: ${JSON.stringify(resData)}`);
+                    
+                    if (resData && resData.status === 'OK' && resData.data) {
+                        newOrder.status = resData.data.status === 'accept' ? 'مكتمل' : resData.data.status === 'reject' ? 'ملغى' : 'قيد المعالجة';
+                        newOrder.providerOrderId = resData.data.order_id;
+                        saveState();
+                        logAdminMessage(`[تحديث حالة الطلب] تم إسناد الحالة من السيرفر: ${newOrder.status}`);
+                    }
                 } catch(err) {
-                    logAdminMessage(`[تنبيه API] يتعذر الاتصال بالمزود مباشرة (CORS/Offline): ${err.message}. تم تحويل الطلب للمعالجة الداخلية.`);
+                    logAdminMessage(`[تنبيه API] يتعذر الاتصال بالمزود مباشرة: ${err.message}. تم تحويل الطلب للمعالجة الداخلية.`);
                 }
             }
 
@@ -880,99 +898,263 @@ document.addEventListener("DOMContentLoaded", () => {
         apiLogConsole.scrollTop = apiLogConsole.scrollHeight;
     }
 
-    // ============================================================
-    // ✅ هذا هو الجزء المعدل (المهم جداً لجلب الخدمات وعرضها)
-    // ============================================================
-    const btnSyncApi = document.getElementById("btnSyncApi");
-    const btnSaveApiConfig = document.getElementById("btnSaveApiConfig");
+    // Load API settings from localStorage on start
+    const storedEndpoint = localStorage.getItem("hagaaty_api_endpoint") || "/api/proxy";
+    const storedApiKey = localStorage.getItem("hagaaty_api_key") || "354dbcb0ae8576a53928cbb361d07a85bcd3aa305b196f85";
+    const storedProfitMargin = localStorage.getItem("hagaaty_api_profit_margin") || "15";
 
-    if (btnSyncApi) {
-        btnSyncApi.addEventListener("click", async () => {
-            const endpoint = document.getElementById("apiEndpoint").value.trim();
-            const apiKey = document.getElementById("apiKeyInput").value.trim();
-            const profitMargin = parseFloat(document.getElementById("apiProfitMargin").value) || 15;
+    if (document.getElementById("apiEndpoint")) document.getElementById("apiEndpoint").value = storedEndpoint;
+    if (document.getElementById("apiKeyInput")) document.getElementById("apiKeyInput").value = storedApiKey;
+    if (document.getElementById("apiProfitMargin")) document.getElementById("apiProfitMargin").value = storedProfitMargin;
 
-            if (!endpoint || !apiKey) {
-                alert("⚠️ يرجى التأكد من وضع رابط الـ API ومفتاح الـ API أولاً.");
-                return;
+    // Load cached services from localStorage if exist
+    if (storedServices) {
+        try {
+            const parsed = JSON.parse(storedServices);
+            if (Array.isArray(parsed)) {
+                SERVICES_DATA.length = 0;
+                parsed.forEach(p => SERVICES_DATA.push(p));
             }
-
-            logAdminMessage(`[طلب API] جاري الاتصال بالسيرفر المزود عبر البروكسي: ${endpoint}`);
-            
-            btnSyncApi.disabled = true;
-            btnSyncApi.innerHTML = `<i class="fas fa-spinner fa-spin"></i> جاري مزامنة خدمات API...`;
-
-            try {
-                const formData = new FormData();
-                formData.append("key", apiKey);
-                formData.append("action", "services");
-                formData.append("format", "json"); // ✅ السطر الأهم (مضاف حديثاً)
-
-                logAdminMessage(`[إرسال Payload] POST ${endpoint} -> action=services & key=*** & format=json`);
-                
-                const response = await fetch(endpoint, { method: "POST", body: formData });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    
-                    if (Array.isArray(data) && data.length > 0) {
-                        logAdminMessage(`✔ تم استقبال ${data.length} خدمة حقيقية من سيرفر المزود بنجاح!`);
-                        
-                        // تحويل الخدمات القادمة من المزود إلى صيغة متجر حاجاتي
-                        const newServices = data.map((item, index) => {
-                            return {
-                                id: item.id || (5000 + index),
-                                categoryId: item.category || 1,
-                                categoryName: "خدمات المزود المزامنة",
-                                name: item.name || item.service || "خدمة بدون اسم",
-                                price: parseFloat(item.price) * (1 + (profitMargin / 100)),
-                                oldPrice: null,
-                                image: item.image || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60",
-                                badge: "مزامنة تلقائية",
-                                inputLabel: item.input_label || "معرّف الحساب / Player ID",
-                                inputPlaceholder: `أدخل ${item.input_label || 'المعرّف'}...`,
-                                deliveryTime: item.delivery_time || "فوري تلقائي"
-                            };
-                        });
-
-                        // تحديث بيانات المتجر وحفظها في localStorage
-                        window.SERVICES_DATA = newServices;
-                        localStorage.setItem("hagaaty_services", JSON.stringify(newServices));
-                        
-                        logAdminMessage(`✔ تطبيق هامش الأرباح (+${profitMargin}%) تلقائياً.`);
-                        logAdminMessage(`✔ تم تحديث المتجر بـ ${newServices.length} خدمة جديدة.`);
-
-                        // إعادة رسم الفئات والخدمات في الصفحة
-                        renderCategories();
-                        filterServices();
-
-                        alert(`✅ تم مزامنة ${newServices.length} خدمة بنجاح من المزود!`);
-                    } else {
-                        logAdminMessage(`[تحذير] المزود أرجع بيانات غير متوقعة: ${JSON.stringify(data)}`);
-                        alert("⚠️ المزود أرجع بيانات غير متوقعة. تحقق من صحة مفتاح API.");
-                    }
-                } else {
-                    logAdminMessage(`[خطأ] فشل الاتصال بالمزود عبر البروكسي. كود الحالة: ${response.status}`);
-                    alert("❌ فشل الاتصال بالمزود. تحقق من الرابط والمفتاح.");
-                }
-
-            } catch (err) {
-                logAdminMessage(`[تنبيه API] تعذر الاتصال بالمزود: ${err.message}`);
-                alert("❌ حدث خطأ أثناء محاولة المزامنة: " + err.message);
-            } finally {
-                btnSyncApi.disabled = false;
-                btnSyncApi.innerHTML = `<i class="fas fa-sync-alt"></i> مزامنة كافة الخدمات`;
-            }
-        });
+        } catch(e) {
+            console.error("Error restoring cached services:", e);
+        }
     }
 
+    // ============================================================
+    // ✅ جزء مزامنة الـ API المقسم والمنظم
+    // ============================================================
+    const btnSyncProducts = document.getElementById("btnSyncProducts");
+    const btnSyncOrders = document.getElementById("btnSyncOrders");
+    const btnSyncBalance = document.getElementById("btnSyncBalance");
+    const btnSaveApiConfig = document.getElementById("btnSaveApiConfig");
+
+    // 1. مزامنة الخدمات الرقمية
+    async function syncProducts(silent = false) {
+        const endpoint = document.getElementById("apiEndpoint").value.trim();
+        const apiKey = document.getElementById("apiKeyInput").value.trim();
+        const profitMargin = parseFloat(document.getElementById("apiProfitMargin").value) || 15;
+
+        if (!endpoint || !apiKey) {
+            if (!silent) alert("⚠️ يرجى التأكد من وضع رابط الـ API ومفتاح الـ API أولاً.");
+            return;
+        }
+
+        logAdminMessage(`[طلب API] جاري الاتصال لجلب الخدمات عبر البروكسي...`);
+        if (btnSyncProducts) {
+            btnSyncProducts.disabled = true;
+            btnSyncProducts.innerHTML = `<i class="fas fa-spinner fa-spin"></i> جاري المزامنة...`;
+        }
+
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    endpoint: "client/api/products",
+                    token: apiKey,
+                    method: "GET"
+                })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                const productsArray = data.products || data || [];
+
+                if (Array.isArray(productsArray) && productsArray.length > 0) {
+                    logAdminMessage(`✔ تم استقبال ${productsArray.length} خدمة حقيقية من سيرفر المزود.`);
+                    
+                    // تحويل وتنسيق الخدمات
+                    const newServices = productsArray.map((item, index) => {
+                        return {
+                            id: item.id || (5000 + index),
+                            categoryId: item.category || item.parent_id || 1,
+                            categoryName: item.category_name || "خدمات المزود المزامنة",
+                            name: item.name || "خدمة غير معروفة",
+                            price: parseFloat(item.price || item.base_price || 0) * (1 + (profitMargin / 100)),
+                            oldPrice: item.base_price ? parseFloat(item.base_price) * 1.2 : null,
+                            image: item.category_img ? `https://api.alragheb-store.com/${item.category_img}` : "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60",
+                            badge: "مزامنة تلقائية",
+                            inputLabel: (item.params && item.params[0]) ? item.params[0] : "معرّف الحساب / Player ID",
+                            inputPlaceholder: `أدخل ${(item.params && item.params[0]) ? item.params[0] : 'المعرف'}...`,
+                            deliveryTime: "فوري تلقائي"
+                        };
+                    });
+
+                    // تحديث المصفوفة العامة لحاجاتي بالكامل في مكانها
+                    SERVICES_DATA.length = 0;
+                    newServices.forEach(srv => SERVICES_DATA.push(srv));
+                    localStorage.setItem("hagaaty_services", JSON.stringify(SERVICES_DATA));
+
+                    logAdminMessage(`✔ تم تطبيق نسبة الربح (+${profitMargin}%) وحفظ البيانات.`);
+                    
+                    // إعادة الرسم المباشر دون الحاجة لإعادة تحميل الصفحة
+                    renderCategories();
+                    filterServices();
+
+                    if (!silent) alert(`✅ تم مزامنة ${newServices.length} خدمة بنجاح وعرضها مباشرة!`);
+                } else {
+                    logAdminMessage(`[تحذير] لم يرجع المزود أي خدمات أو الرد فارغ.`);
+                }
+            } else {
+                logAdminMessage(`[خطأ] فشل جلب الخدمات. كود الاستجابة: ${response.status}`);
+            }
+        } catch (err) {
+            logAdminMessage(`[خطأ API] تعذر المزامنة: ${err.message}`);
+        } finally {
+            if (btnSyncProducts) {
+                btnSyncProducts.disabled = false;
+                btnSyncProducts.innerHTML = `<i class="fas fa-cubes"></i> مزامنة الخدمات`;
+            }
+        }
+    }
+
+    // 2. مزامنة وتحديث حالة الطلبات قيد المعالجة
+    async function syncOrders() {
+        const endpoint = document.getElementById("apiEndpoint").value.trim();
+        const apiKey = document.getElementById("apiKeyInput").value.trim();
+
+        if (!endpoint || !apiKey) {
+            alert("⚠️ يرجى ضبط الإعدادات وحفظها أولاً.");
+            return;
+        }
+
+        const pendingOrders = ordersList.filter(o => o.status === "قيد المعالجة" || o.status === "wait" || o.status === "Pending");
+        if (pendingOrders.length === 0) {
+            alert("ℹ️ لا توجد أي طلبات معلقة (قيد المعالجة) حالياً لتحديثها.");
+            return;
+        }
+
+        logAdminMessage(`[تحديث الطلبات] جاري فحص حالة ${pendingOrders.length} طلب معلق...`);
+        if (btnSyncOrders) {
+            btnSyncOrders.disabled = true;
+            btnSyncOrders.innerHTML = `<i class="fas fa-spinner fa-spin"></i> جاري الفحص...`;
+        }
+
+        try {
+            // نأخذ معرفات الطلبات عند المزود
+            const providerIds = pendingOrders.map(o => o.providerOrderId || o.id);
+            const targetUrl = `client/api/check?orders=[${providerIds.join(',')}]`;
+
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    endpoint: targetUrl,
+                    token: apiKey,
+                    method: "GET"
+                })
+            });
+
+            if (response.ok) {
+                const resData = await response.json();
+                if (resData && resData.status === 'OK' && Array.isArray(resData.data)) {
+                    let updatedCount = 0;
+                    resData.data.forEach(srvOrder => {
+                        const localOrder = ordersList.find(o => o.providerOrderId === srvOrder.order_id || o.id.toString() === srvOrder.order_id);
+                        if (localOrder && srvOrder.status) {
+                            const newStatus = srvOrder.status === 'accept' ? 'مكتمل' : srvOrder.status === 'reject' ? 'ملغى' : 'قيد المعالجة';
+                            if (localOrder.status !== newStatus) {
+                                updateOrderStatus(localOrder.id, newStatus);
+                                updatedCount++;
+                            }
+                        }
+                    });
+                    logAdminMessage(`✔ تم تحديث حالة ${updatedCount} طلب من السيرفر بنجاح.`);
+                    alert(`✅ تم التحقق وتحديث حالة ${updatedCount} طلب بنجاح!`);
+                } else {
+                    logAdminMessage(`[تحذير] استجابة فحص الطلبات فارغة أو غير متوقعة.`);
+                }
+            } else {
+                logAdminMessage(`[خطأ] فشل التحقق من الطلبات. كود الاستجابة: ${response.status}`);
+            }
+        } catch (err) {
+            logAdminMessage(`[خطأ] فشل أثناء فحص الطلبات: ${err.message}`);
+        } finally {
+            if (btnSyncOrders) {
+                btnSyncOrders.disabled = false;
+                btnSyncOrders.innerHTML = `<i class="fas fa-receipt"></i> مزامنة الطلبات`;
+            }
+        }
+    }
+
+    // 3. مزامنة رصيد حساب الأدمن من المزود الرئيسي
+    async function syncBalance() {
+        const endpoint = document.getElementById("apiEndpoint").value.trim();
+        const apiKey = document.getElementById("apiKeyInput").value.trim();
+
+        if (!endpoint || !apiKey) {
+            alert("⚠️ يرجى ضبط الإعدادات وحفظها أولاً.");
+            return;
+        }
+
+        logAdminMessage(`[الرصيد] جاري الاتصال لمعرفة رصيدك المتبقي...`);
+        if (btnSyncBalance) {
+            btnSyncBalance.disabled = true;
+            btnSyncBalance.innerHTML = `<i class="fas fa-spinner fa-spin"></i> جاري الجلب...`;
+        }
+
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    endpoint: "client/api/profile",
+                    token: apiKey,
+                    method: "GET"
+                })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data && data.balance) {
+                    logAdminMessage(`✔ رصيدك الحالي عند المزود هو: $${data.balance} (حساب: ${data.email})`);
+                    
+                    // شحن رصيد الأدمن العام في المتجر المحلي ليعكس القيمة الحقيقية
+                    const adminUser = usersList.find(u => u.email === "admin@gmail.com");
+                    if (adminUser) {
+                        adminUser.balance = parseFloat(data.balance);
+                        saveState();
+                        updateHeaderAuthState();
+                        renderAdminPortalTables();
+                    }
+                    
+                    alert(`💰 تم مزامنة الرصيد بنجاح!\nالرصيد الحالي: $${data.balance}\nالحساب: ${data.email}`);
+                } else {
+                    logAdminMessage(`[تحذير] رد غير معروف من الملف الشخصي.`);
+                }
+            } else {
+                logAdminMessage(`[خطأ] فشل جلب الرصيد. كود الاستجابة: ${response.status}`);
+            }
+        } catch (err) {
+            logAdminMessage(`[خطأ] فشل جلب الرصيد: ${err.message}`);
+        } finally {
+            if (btnSyncBalance) {
+                btnSyncBalance.disabled = false;
+                btnSyncBalance.innerHTML = `<i class="fas fa-wallet"></i> مزامنة الرصيد`;
+            }
+        }
+    }
+
+    if (btnSyncProducts) btnSyncProducts.addEventListener("click", () => syncProducts(false));
+    if (btnSyncOrders) btnSyncOrders.addEventListener("click", syncOrders);
+    if (btnSyncBalance) btnSyncBalance.addEventListener("click", syncBalance);
+
     if (btnSaveApiConfig) {
-        btnSaveApiConfig.addEventListener("click", () => {
+        btnSaveApiConfig.addEventListener("click", async () => {
             const endpoint = document.getElementById("apiEndpoint").value.trim();
             const apiKey = document.getElementById("apiKeyInput").value.trim();
-            logAdminMessage(`[حفظ إعدادات API] تم حفظ السيرفر المزود: ${endpoint}`);
-            logAdminMessage(`[حفظ إعدادات API] تم تشفير وتفعيل مفتاح API Key بنجاح.`);
-            alert("تم حفظ وتشفير مفاتيح الـ API بنجاح!");
+            const profitMargin = document.getElementById("apiProfitMargin").value.trim();
+
+            localStorage.setItem("hagaaty_api_endpoint", endpoint);
+            localStorage.setItem("hagaaty_api_key", apiKey);
+            localStorage.setItem("hagaaty_api_profit_margin", profitMargin);
+
+            logAdminMessage(`[حفظ الإعدادات] تم التعديل والحفظ بنجاح.`);
+            
+            // مزامنة تلقائية وسريعة للخدمات عند الحفظ مباشرة
+            await syncProducts(true);
+            
+            alert("✅ تم حفظ إعدادات الـ API والمزامنة التلقائية للخدمات بنجاح!");
         });
     }
 

@@ -419,19 +419,23 @@
                     <div style="background: rgba(11,15,25,0.6); padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                         <div class="form-group">
                             <label class="form-label">رابط سيرفر API المزود الرئيسي (API Endpoint)</label>
-                            <input type="text" id="apiEndpoint" class="form-input" value="https://alragheb-store.com/api/v2" />
+                            <input type="text" id="apiEndpoint" class="form-input" value="/api/proxy" />
                         </div>
                         <div class="form-group">
                             <label class="form-label">مفتاح API Key الخاص بحسابك عند المزود</label>
-                            <input type="password" id="apiKeyInput" class="form-input" placeholder="أدخل API Key الخاص بك هنا..." value="" />
+                            <input type="password" id="apiKeyInput" class="form-input" placeholder="أدخل API Key الخاص بك هنا..." value="354dbcb0ae8576a53928cbb361d07a85bcd3aa305b196f85" />
                         </div>
                         <div class="form-group">
                             <label class="form-label">نسبة الربح التلقائية لموقع حاجاتي (%)</label>
                             <input type="number" id="apiProfitMargin" class="form-input" value="15" />
                         </div>
-                        <div style="display: flex; gap: 10px;">
-                            <button class="btn-btn btn-primary" id="btnSaveApiConfig"><i class="fas fa-save"></i> حفظ الإعدادات</button>
-                            <button class="btn-btn btn-outline" id="btnSyncApi"><i class="fas fa-sync-alt"></i> مزامنة كافة الخدمات</button>
+                        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+                            <button class="btn-btn btn-primary" id="btnSaveApiConfig" style="width: 100%;"><i class="fas fa-save"></i> حفظ الإعدادات والمزامنة السريعة</button>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                                <button class="btn-btn btn-outline" id="btnSyncProducts" style="font-size: 11px; padding: 10px 4px; white-space: nowrap;"><i class="fas fa-cubes"></i> مزامنة الخدمات</button>
+                                <button class="btn-btn btn-outline" id="btnSyncOrders" style="font-size: 11px; padding: 10px 4px; white-space: nowrap;"><i class="fas fa-receipt"></i> مزامنة الطلبات</button>
+                                <button class="btn-btn btn-outline" id="btnSyncBalance" style="font-size: 11px; padding: 10px 4px; white-space: nowrap;"><i class="fas fa-wallet"></i> مزامنة الرصيد</button>
+                            </div>
                         </div>
                     </div>
 
