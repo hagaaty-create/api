@@ -162,7 +162,7 @@
             <!-- User Deposit Tab -->
             <div id="userDeposit" class="tab-pane">
                 <h3 style="font-size: 20px; font-weight: 800; margin-bottom: 12px;"><i class="fas fa-wallet" style="color: var(--accent-cyan);"></i> شحن محفظة HAGAATY</h3>
-                <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 20px;">اختر طريقة الدفع المناسبة لك لإضافة رصيد فوري إلى حسابك:</p>
+                <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 20px;">اختر طريقة الدفع ثم حوّل المبلغ، وبعد إرسال الطلب سيتم مراجعته وإضافة الرصيد فوراً.</p>
 
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
                     <div style="background: rgba(11,15,25,0.6); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--border-glow); text-align: center;">
@@ -182,15 +182,19 @@
                     </div>
                 </div>
 
-                <div style="background: rgba(11, 15, 25, 0.7); padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 24px;">
+                <div style="background: rgba(11, 15, 25, 0.7); padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 20px;">
                     <div class="form-group">
                         <label class="form-label">طريقة الدفع المختارة</label>
-                        <select id="depositMethodSelect" class="form-select">
+                        <select id="depositMethodSelect" class="form-select" onchange="updateDepositInfo()">
                             <option value="شام كاش / تحويل محلي">شام كاش / تحويل محلي</option>
                             <option value="USDT TRC-20">USDT TRC-20 (عملات رقمية)</option>
                             <option value="Paysera / Visa">Paysera / Visa Credit</option>
                         </select>
                     </div>
+
+                    <!-- صندوق معلومات الدفع الديناميكي -->
+                    <div id="depositPaymentInfo" style="margin-bottom: 18px;"></div>
+
                     <div class="form-group">
                         <label class="form-label">المبلغ المراد شحنه ($ USD)</label>
                         <input type="number" id="depositAmount" class="form-input" placeholder="أدخل المبلغ بالدولار..." value="50" min="1" />
@@ -518,22 +522,51 @@
             <!-- Admin General Site Settings Tab -->
             <div id="adminSiteSettings" class="tab-pane">
                 <h3 style="font-size: 20px; font-weight: 800; margin-bottom: 20px;"><i class="fas fa-sliders-h" style="color: var(--accent-cyan);"></i> إعدادات منصة حاجاتي العامة</h3>
-                <div class="form-group">
-                    <label class="form-label">اسم المتجر / المنصة</label>
-                    <input type="text" class="form-input" value="منصة حاجاتي | HAGAATY" />
+                
+                <!-- إعدادات الموقع الأساسية -->
+                <div style="background: rgba(11,15,25,0.6); padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 20px;">
+                    <h4 style="color: var(--accent-cyan); margin-bottom: 15px;"><i class="fas fa-store"></i> الإعدادات الأساسية</h4>
+                    <div class="form-group">
+                        <label class="form-label">اسم المتجر / المنصة</label>
+                        <input type="text" class="form-input" value="منصة حاجاتي | HAGAATY" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">رقم الدعم الفني على الواتساب</label>
+                        <input type="text" class="form-input" value="+963983066599" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">وضع الصيانة (Maintenance Mode)</label>
+                        <select class="form-select">
+                            <option value="off" selected>معطل (الموقع يعمل بشكل طبيعي)</option>
+                            <option value="on">مفعل (وضع الصيانة المؤقت)</option>
+                        </select>
+                    </div>
+                    <button class="btn-btn btn-primary" onclick="alert('تم حفظ إعدادات موقع حاجاتي بنجاح!')"><i class="fas fa-save"></i> حفظ الإعدادات العامة</button>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">رقم الدعم الفني على الواتساب</label>
-                    <input type="text" class="form-input" value="+963983066599" />
+
+                <!-- إعدادات أرقام التحويل - مهمة جداً -->
+                <div style="background: rgba(11,15,25,0.6); padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--border-glow); margin-bottom: 0;">
+                    <h4 style="color: var(--accent-gold); margin-bottom: 6px;"><i class="fas fa-money-check-alt"></i> إعدادات أرقام التحويل وطرق الدفع</h4>
+                    <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 15px;">ستظهر هذه المعلومات للعملاء تلقائياً في صفحة شحن المحفظة عند اختيار طريقة الدفع.</p>
+
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-money-bill-wave" style="color: var(--accent-green);"></i> رقم حساب الشام كاش</label>
+                        <input type="text" id="adminPaySham" class="form-input" placeholder="مثال: 0983066599 أو اسم حساب الشام كاش..." />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="fab fa-bitcoin" style="color: var(--accent-gold);"></i> عنوان محفظة USDT (TRC-20)</label>
+                        <input type="text" id="adminPayUsdt" class="form-input" placeholder="مثال: TXxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-credit-card" style="color: var(--accent-cyan);"></i> رقم / تفاصيل حساب Paysera / Visa</label>
+                        <input type="text" id="adminPayPaysera" class="form-input" placeholder="مثال: LTxxxxxxxxxx أو IBAN..." />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-sticky-note" style="color: var(--text-secondary);"></i> ملاحظة تظهر للعميل عند الدفع</label>
+                        <input type="text" id="adminPayNotes" class="form-input" placeholder="مثال: بعد التحويل أرسل الإيصال على واتساب..." />
+                    </div>
+                    <button class="btn-btn btn-primary" onclick="savePaymentSettings()" style="width: 100%;"><i class="fas fa-save"></i> حفظ أرقام التحويل وتفعيلها فوراً</button>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">وضع الصيانة (Maintenance Mode)</label>
-                    <select class="form-select">
-                        <option value="off" selected>معطل (الموقع يعمل بشكل طبيعي)</option>
-                        <option value="on">مفعل (وضع الصيانة المؤقت)</option>
-                    </select>
-                </div>
-                <button class="btn-btn btn-primary" onclick="alert('تم حفظ إعدادات موقع حاجاتي بنجاح!')"><i class="fas fa-save"></i> حفظ الإعدادات العامة</button>
             </div>
         </main>
     </div>
@@ -653,6 +686,9 @@
                     <label class="form-label">كلمة السر (Password)</label>
                     <input type="password" id="authPassword" class="form-input" placeholder="••••••••" required value="" />
                 </div>
+
+                <!-- رسالة خطأ Firebase -->
+                <div id="authErrorMsg" style="display:none; background:rgba(255,70,70,.12); border:1px solid rgba(255,70,70,.35); border-radius:8px; padding:10px 14px; font-size:13px; color:#ff6b6b; margin-bottom:8px;"></div>
 
                 <button type="submit" id="authSubmitBtn" class="btn-btn btn-primary" style="width: 100%; justify-content: center; padding: 12px;">
                     <i class="fas fa-sign-in-alt"></i> الدخول الآن

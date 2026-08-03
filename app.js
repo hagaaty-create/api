@@ -139,53 +139,94 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
+    // خريطة رسائل خطأ Firebase بالعربية
+    const FIREBASE_ERRORS = {
+        'auth/user-not-found':       '❌ البريد الإلكتروني غير مسجل في النظام.',
+        'auth/wrong-password':       '❌ كلمة المرور غير صحيحة. حاول مجدداً.',
+        'auth/invalid-email':        '❌ صيغة البريد الإلكتروني غير صحيحة.',
+        'auth/email-already-in-use': '❌ البريد الإلكتروني مستخدم بالفعل. جرب تسجيل الدخول.',
+        'auth/weak-password':        '❌ كلمة المرور ضعيفة جداً. استخدم 6 أحرف على الأقل.',
+        'auth/too-many-requests':    '⚠️ تم حظر الدخول مؤقتاً بسبب كثرة المحاولات. انتظر قليلاً.',
+        'auth/network-request-failed': '❌ فشل الاتصال بالإنترنت. تحقق من الشبكة.',
+        'auth/invalid-credential':   '❌ الإيميل أو كلمة المرور غير صحيحة.',
+    };
+
     window.handleAuthSubmit = async function(e) {
         e.preventDefault();
-        const email = document.getElementById("authEmail").value.trim();
+        const email    = document.getElementById("authEmail").value.trim();
         const password = document.getElementById("authPassword").value;
-        const fullName = document.getElementById("authFullName").value.trim() || "مستخدم حاجاتي";
+        const fullName = document.getElementById("authFullName")?.value.trim() || "مستخدم حاجاتي";
+        const submitBtn = document.getElementById("authSubmitBtn");
+        const errorEl   = document.getElementById("authErrorMsg");
 
         if (!email || !password) return;
 
-        if (typeof auth !== 'undefined' && auth) {
-            try {
-                if (currentAuthMode === "login") {
-                    await auth.signInWithEmailAndPassword(email, password);
-                } else {
-                    const res = await auth.createUserWithEmailAndPassword(email, password);
-                    if (res.user) await res.user.updateProfile({ displayName: fullName });
-                }
-            } catch (firebaseErr) {
-                console.warn("Firebase Auth fallback used:", firebaseErr.message);
+        // إذا Firebase غير محمل، أوقف العملية كلياً
+        if (typeof auth === 'undefined' || !auth) {
+            if (errorEl) errorEl.textContent = '❌ خطأ في تحميل نظام المصادقة. يرجى تحديث الصفحة.';
+            return;
+        }
+
+        // تفعيل حالة التحميل
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري التحقق...'; }
+        if (errorEl) errorEl.textContent = '';
+
+        try {
+            let firebaseUser;
+            if (currentAuthMode === "login") {
+                const result = await auth.signInWithEmailAndPassword(email, password);
+                firebaseUser = result.user;
+            } else {
+                const result = await auth.createUserWithEmailAndPassword(email, password);
+                firebaseUser = result.user;
+                if (firebaseUser) await firebaseUser.updateProfile({ displayName: fullName });
             }
-        }
 
-        const isAdmin = (email.toLowerCase() === "admin@gmail.com");
-        let existingUser = usersList.find(u => u.email.toLowerCase() === email.toLowerCase());
-        
-        if (!existingUser) {
-            existingUser = {
-                id: usersList.length + 1,
-                name: isAdmin ? "مشرف النظام الأدمن" : fullName,
-                email: email,
-                balance: 0.00,
-                role: isAdmin ? "الأدمن العام" : "عميل حاجاتي"
-            };
-            usersList.push(existingUser);
-            saveState();
-        }
+            // نجاح Firebase → تسجيل أو تحديث المستخدم محلياً
+            const isAdmin = (email.toLowerCase() === "admin@gmail.com");
+            let existingUser = usersList.find(u => u.email.toLowerCase() === email.toLowerCase());
 
-        currentUser = existingUser;
-        updateHeaderAuthState();
+            if (!existingUser) {
+                existingUser = {
+                    id: usersList.length + 1,
+                    name: isAdmin ? "مشرف النظام الأدمن" : (firebaseUser.displayName || fullName),
+                    email: email,
+                    balance: 0.00,
+                    role: isAdmin ? "الأدمن العام" : "عميل حاجاتي"
+                };
+                usersList.push(existingUser);
+                saveState();
+            }
 
-        if (authModal) authModal.classList.remove("active");
+            currentUser = existingUser;
+            updateHeaderAuthState();
+            if (authModal) authModal.classList.remove("active");
 
-        if (isAdmin) {
-            alert(`🛡️ أهلاً بك يا مشرف النظام! تم تسجيل دخول الأدمن بنجاح.`);
-            switchView("admin");
-        } else {
-            alert(`🎉 أهلاً بك ${currentUser.name} في منصة حاجاتي HAGAATY!`);
-            switchView("user");
+            if (isAdmin) {
+                alert('🛡️ أهلاً بك يا مشرف النظام! تم تسجيل دخول الأدمن بنجاح.');
+                switchView('admin');
+            } else {
+                alert(`🎉 أهلاً بك ${currentUser.name} في منصة حاجاتي HAGAATY!`);
+                switchView('user');
+            }
+
+        } catch (firebaseErr) {
+            // ❌ رفض الدخول - لا Fallback على الإطلاق
+            console.error('Firebase Auth Error:', firebaseErr.code, firebaseErr.message);
+            const arabicMsg = FIREBASE_ERRORS[firebaseErr.code] || `❌ فشل تسجيل الدخول: ${firebaseErr.message}`;
+            if (errorEl) {
+                errorEl.textContent = arabicMsg;
+                errorEl.style.display = 'block';
+            } else {
+                alert(arabicMsg);
+            }
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = currentAuthMode === 'login'
+                    ? '<i class="fas fa-sign-in-alt"></i> الدخول الآن'
+                    : '<i class="fas fa-user-check"></i> إنشاء الحساب';
+            }
         }
     };
 
@@ -198,6 +239,38 @@ document.addEventListener("DOMContentLoaded", () => {
         switchView("store");
         alert("تم تسجيل الخروج بنجاح.");
     };
+
+    // ─── حفظ وتحميل إعدادات أرقام التحويل (للأدمن) ────────────────────────
+    window.savePaymentSettings = function() {
+        const sham    = document.getElementById('adminPaySham')?.value.trim()    || '';
+        const usdt    = document.getElementById('adminPayUsdt')?.value.trim()    || '';
+        const paysera = document.getElementById('adminPayPaysera')?.value.trim() || '';
+        const notes   = document.getElementById('adminPayNotes')?.value.trim()   || '';
+
+        if (!sham && !usdt && !paysera) {
+            alert('⚠️ يرجى إدخال رقم واحد على الأقل (شام كاش أو USDT أو Paysera).');
+            return;
+        }
+
+        if (sham)    localStorage.setItem('hagaaty_pay_sham',    sham);
+        if (usdt)    localStorage.setItem('hagaaty_pay_usdt',    usdt);
+        if (paysera) localStorage.setItem('hagaaty_pay_paysera', paysera);
+        if (notes)   localStorage.setItem('hagaaty_pay_notes',   notes);
+
+        logAdminMessage(`[إعدادات الدفع] ✔ تم حفظ أرقام التحويل بنجاح. (شام: ${sham || 'بدون'} | USDT: ${usdt || 'بدون'})`);
+        alert('✅ تم حفظ أرقام التحويل بنجاح! ستظهر للعملاء فوراً في صفحة الشحن.');
+    };
+
+    function loadPaymentSettings() {
+        const sham    = localStorage.getItem('hagaaty_pay_sham')    || '';
+        const usdt    = localStorage.getItem('hagaaty_pay_usdt')    || '';
+        const paysera = localStorage.getItem('hagaaty_pay_paysera') || '';
+        const notes   = localStorage.getItem('hagaaty_pay_notes')   || '';
+        if (document.getElementById('adminPaySham'))    document.getElementById('adminPaySham').value    = sham;
+        if (document.getElementById('adminPayUsdt'))    document.getElementById('adminPayUsdt').value    = usdt;
+        if (document.getElementById('adminPayPaysera')) document.getElementById('adminPayPaysera').value = paysera;
+        if (document.getElementById('adminPayNotes'))   document.getElementById('adminPayNotes').value   = notes;
+    }
 
     function updateHeaderAuthState() {
         if (!currentUser) {
@@ -521,38 +594,77 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
+    // ─── دالة تحميل معلومات الدفع للعميل من إعدادات الأدمن ─────────────────
+    window.updateDepositInfo = function() {
+        const method = document.getElementById("depositMethodSelect")?.value || '';
+        const infoBox = document.getElementById("depositPaymentInfo");
+        if (!infoBox) return;
+
+        const shamNum  = localStorage.getItem("hagaaty_pay_sham")  || '(لم يُضبط بعد - تواصل مع الإدارة)';
+        const usdtAddr = localStorage.getItem("hagaaty_pay_usdt")  || '(لم يُضبط بعد - تواصل مع الإدارة)';
+        const paysNum  = localStorage.getItem("hagaaty_pay_paysera") || '(لم يُضبط بعد - تواصل مع الإدارة)';
+        const notes    = localStorage.getItem("hagaaty_pay_notes")  || 'تواصل معنا عبر واتساب لأي استفسار.';
+
+        let html = '';
+        if (method.includes('شام') || method.includes('Sham')) {
+            html = `
+                <div style="background:rgba(0,230,118,.08);border:1px solid rgba(0,230,118,.3);border-radius:10px;padding:16px;">
+                    <h5 style="color:var(--accent-green);margin-bottom:8px;"><i class="fas fa-money-bill-wave"></i> تحويل عبر الشام كاش</h5>
+                    <p style="font-size:14px;margin-bottom:6px;">رقم المحفظة / حساب الاستلام:</p>
+                    <code style="background:rgba(255,255,255,.07);padding:8px 14px;border-radius:6px;font-size:16px;display:block;letter-spacing:1px;">${shamNum}</code>
+                    <p style="font-size:12px;color:var(--text-secondary);margin-top:10px;">📌 ${notes}</p>
+                </div>`;
+        } else if (method.includes('USDT') || method.includes('usdt')) {
+            html = `
+                <div style="background:rgba(255,183,3,.08);border:1px solid rgba(255,183,3,.3);border-radius:10px;padding:16px;">
+                    <h5 style="color:var(--accent-gold);margin-bottom:8px;"><i class="fab fa-bitcoin"></i> تحويل عبر USDT (TRC-20)</h5>
+                    <p style="font-size:14px;margin-bottom:6px;">عنوان المحفظة (TRC-20):</p>
+                    <code style="background:rgba(255,255,255,.07);padding:8px 14px;border-radius:6px;font-size:13px;display:block;word-break:break-all;">${usdtAddr}</code>
+                    <p style="font-size:12px;color:var(--text-secondary);margin-top:10px;">⚠️ تأكد أنك تستخدم شبكة TRC-20 فقط. ${notes}</p>
+                </div>`;
+        } else if (method.includes('Paysera') || method.includes('Visa')) {
+            html = `
+                <div style="background:rgba(79,172,254,.08);border:1px solid rgba(79,172,254,.3);border-radius:10px;padding:16px;">
+                    <h5 style="color:var(--accent-blue);margin-bottom:8px;"><i class="fas fa-credit-card"></i> تحويل عبر Paysera / Visa</h5>
+                    <p style="font-size:14px;margin-bottom:6px;">رقم / تفاصيل الحساب:</p>
+                    <code style="background:rgba(255,255,255,.07);padding:8px 14px;border-radius:6px;font-size:15px;display:block;">${paysNum}</code>
+                    <p style="font-size:12px;color:var(--text-secondary);margin-top:10px;">📌 ${notes}</p>
+                </div>`;
+        }
+        infoBox.innerHTML = html;
+    };
+
+    // ─── إرسال طلب الإيداع ────────────────────────────────────────────────────
     window.submitDepositRequest = function() {
         if (!currentUser) {
-            alert("🔑 يرجى تسجيل الدخول أولاً لتتمكن من تقديم طلب إيداع.");
+            alert('🔑 يرجى تسجيل الدخول أولاً لتتمكن من تقديم طلب إيداع.');
             openAuthModal();
             return;
         }
 
-        const method = document.getElementById("depositMethodSelect").value;
-        const amount = parseFloat(document.getElementById("depositAmount").value);
-        const txId = document.getElementById("depositTxId").value.trim();
+        const method = document.getElementById('depositMethodSelect').value;
+        const amount = parseFloat(document.getElementById('depositAmount').value);
+        const txId   = document.getElementById('depositTxId').value.trim();
 
-        if (!amount || amount <= 0 || !txId) {
-            alert("يرجى إدخال مبلغ صحيح ورقم إشعار التحويل بشكل كامل!");
-            return;
-        }
+        if (!amount || amount <= 0) { alert('يرجى إدخال مبلغ صحيح (أكبر من صفر)!'); return; }
+        if (!txId) { alert('يرجى إدخال رقم الإشعار أو معرف العملية!'); return; }
 
         const newDeposit = {
-            id: Math.floor(400 + Math.random() * 1000),
+            id:          Math.floor(4000 + Math.random() * 10000),
             clientEmail: currentUser.email,
-            clientName: currentUser.name,
-            method: method,
-            amount: amount,
-            txId: txId,
-            date: new Date().toISOString().split("T")[0],
-            status: "قيد المراجعة"
+            clientName:  currentUser.name,
+            method:      method,
+            amount:      amount,
+            txId:        txId,
+            date:        new Date().toISOString().split('T')[0],
+            status:      'قيد المراجعة'
         };
 
         depositsList.unshift(newDeposit);
         saveState();
 
-        document.getElementById("depositTxId").value = "";
-        alert(`✅ تم إرسال طلب الشحن بقيمة $${amount} بنجاح للإدارة! سيتم الإيداع فور التأكد من التحويل.`);
+        document.getElementById('depositTxId').value = '';
+        alert(`✅ تم إرسال طلب الشحن بقيمة $${amount} للإدارة بنجاح!\nسيتم إضافة الرصيد فور التأكد من وصول التحويل.`);
         renderUserPortalTables();
     };
 
@@ -1340,5 +1452,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCategories();
     filterServices();
     updateHeaderAuthState();
+    loadPaymentSettings();    // تحميل أرقام التحويل المحفوظة في لوحة الأدمن
+    updateDepositInfo();      // تحديث صندوق معلومات الدفع للعميل فوراً
     logAdminMessage("نظام منصة حاجاتي HAGAATY DIGITAL الحي جاهز ومفعل بالكامل للإطلاق.");
 });
