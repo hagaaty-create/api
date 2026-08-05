@@ -336,31 +336,51 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        servicesGrid.innerHTML = items.map(srv => `
-            <div class="service-card">
-                <div class="card-img-wrapper">
-                    <img src="${srv.image}" alt="${srv.name}" class="card-img" />
-                    <span class="card-badge">${srv.badge}</span>
+        // Group items by subCategory
+        const grouped = {};
+        items.forEach(srv => {
+            const sub = srv.subCategory || srv.categoryName || 'خدمات عامة';
+            if (!grouped[sub]) grouped[sub] = [];
+            grouped[sub].push(srv);
+        });
+
+        let html = '';
+        for (const [sub, subItems] of Object.entries(grouped)) {
+            html += `
+                <div style="grid-column: 1/-1; margin-top: 15px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border-glow);">
+                    <h3 style="color: var(--text-light); font-size: 18px; font-weight: bold;">
+                        <i class="fas fa-layer-group" style="color: var(--accent-cyan); margin-left: 5px;"></i> ${sub}
+                    </h3>
                 </div>
-                <div class="card-body">
-                    <span class="card-category">${srv.categoryName}</span>
-                    <h3 class="card-title">${srv.name}</h3>
-                    <div class="card-info">
-                        <i class="far fa-clock"></i>
-                        <span>${srv.deliveryTime}</span>
+            `;
+            html += subItems.map(srv => `
+                <div class="service-card">
+                    <div class="card-img-wrapper">
+                        <img src="${srv.image}" alt="${srv.name}" class="card-img" />
+                        <span class="card-badge">${srv.badge}</span>
                     </div>
-                    <div class="card-footer">
-                        <div class="card-price">
-                            <span class="current-price">$${parseFloat(srv.price).toFixed(2)}</span>
-                            ${srv.oldPrice ? `<span class="old-price">$${parseFloat(srv.oldPrice).toFixed(2)}</span>` : ''}
+                    <div class="card-body">
+                        <span class="card-category">${srv.categoryName}</span>
+                        <h3 class="card-title">${srv.name}</h3>
+                        <div class="card-info">
+                            <i class="far fa-clock"></i>
+                            <span>${srv.deliveryTime}</span>
                         </div>
-                        <button class="btn-buy" onclick="openOrderModal(${srv.id})">
-                            <i class="fas fa-bolt"></i> طلب الخدمة
-                        </button>
+                        <div class="card-footer">
+                            <div class="card-price">
+                                <span class="current-price">$${parseFloat(srv.price).toFixed(2)}</span>
+                                ${srv.oldPrice ? `<span class="old-price">$${parseFloat(srv.oldPrice).toFixed(2)}</span>` : ''}
+                            </div>
+                            <button class="btn-buy" onclick="openOrderModal(${srv.id})">
+                                <i class="fas fa-bolt"></i> طلب الخدمة
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </div>
-        `).join("");
+            `).join("");
+        }
+
+        servicesGrid.innerHTML = html;
     }
 
     function filterServices() {
@@ -1207,13 +1227,52 @@ document.addEventListener("DOMContentLoaded", () => {
                         return { id: parentId || 99, name: categoryName || 'خدمات متنوعة', icon: 'fa-bolt' };
                     }
 
-                    // --- 4. تنفيذ عملية التحويل الكاملة ---
+                    // --- 4. خريطة الأقسام الفرعية (Subcategories) ---
+                    const SUBCATEGORY_MAP = [
+                        { keys: ['pubg', 'ببجي', 'بابجي', 'uc'], name: 'ببجي موبايل - PUBG Mobile' },
+                        { keys: ['free fire', 'فري فاير', 'garena'], name: 'فري فاير - Free Fire' },
+                        { keys: ['roblox', 'روبلوكس', 'robux'], name: 'روبلوكس - Roblox' },
+                        { keys: ['mobile legends', 'موبايل ليجندز', 'mlbb'], name: 'موبايل ليجندز - Mobile Legends' },
+                        { keys: ['clash', 'كلاش'], name: 'كلاش أوف كلانس/رويال - Clash' },
+                        { keys: ['fortnite', 'فورتنايت'], name: 'فورتنايت - Fortnite' },
+                        { keys: ['lol', 'league', 'ليج'], name: 'ليج أوف ليجندز - LOL' },
+                        { keys: ['tiktok', 'تيك توك', 'tikto'], name: 'تيك توك - TikTok' },
+                        { keys: ['likee', 'لايكي'], name: 'لايكي - Likee' },
+                        { keys: ['netflix', 'نتفليكس'], name: 'نتفليكس - Netflix' },
+                        { keys: ['spotify', 'سبوتيفاي'], name: 'سبوتيفاي - Spotify' },
+                        { keys: ['youtube', 'يوتيوب'], name: 'يوتيوب - YouTube' },
+                        { keys: ['telegram', 'تيليجرام', 'تلغرام'], name: 'تيليجرام - Telegram' },
+                        { keys: ['instagram', 'انستقرام', 'انستغرام'], name: 'إنستقرام - Instagram' },
+                        { keys: ['facebook', 'فيسبوك', 'fb'], name: 'فيسبوك - Facebook' },
+                        { keys: ['شام', 'shamna', 'sham cash'], name: 'الشام كاش - ShamCash' },
+                        { keys: ['paypal', 'بايبال'], name: 'باي بال - PayPal' },
+                        { keys: ['playstation', 'سوني', 'ps4', 'ps5', 'psn'], name: 'بلايستيشن - PlayStation' },
+                        { keys: ['xbox', 'إكسبوكس'], name: 'إكسبوكس - Xbox' },
+                        { keys: ['steam', 'ستيم'], name: 'ستيم - Steam' },
+                        { keys: ['apple', 'أبل', 'itunes'], name: 'أبل - Apple/iTunes' },
+                        { keys: ['google', 'جوجل بلاي'], name: 'جوجل بلاي - Google Play' },
+                        { keys: ['amazon', 'أمازون'], name: 'أمازون - Amazon' },
+                        { keys: ['سيم', 'sim', 'رقم وهمي', 'تفعيل', 'number', 'activation', 'otp', 'verify'], name: 'تفعيل أرقام - Virtual Numbers' }
+                    ];
+
+                    function getSubCategory(name, categoryName) {
+                        const lowerText = (name + ' ' + categoryName).toLowerCase();
+                        for (const sub of SUBCATEGORY_MAP) {
+                            if (sub.keys.some(k => lowerText.includes(k))) {
+                                return sub.name;
+                            }
+                        }
+                        return categoryName || 'خدمات متنوعة';
+                    }
+
+                    // --- 5. تنفيذ عملية التحويل الكاملة ---
                     const newServices = productsArray.map((item, index) => {
                         const rawName = item.name || 'خدمة غير معروفة';
                         const rawCategoryName = item.category_name || '';
                         const parentId = item.parent_id || 0;
 
                         const smartCat = getSmartCategory(rawName, rawCategoryName, parentId);
+                        const subCat = getSubCategory(rawName, rawCategoryName);
                         const rawPrice = parseFloat(item.price || item.base_price || 0);
                         const finalPrice = parseFloat((rawPrice * (1 + profitMargin / 100)).toFixed(2));
                         const basePrice = item.base_price ? parseFloat((parseFloat(item.base_price) * 1.15).toFixed(2)) : null;
@@ -1222,6 +1281,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             id: item.id || (5000 + index),
                             categoryId: smartCat.id,
                             categoryName: smartCat.name,
+                            subCategory: subCat,
                             name: rawName,
                             price: finalPrice,
                             oldPrice: basePrice && basePrice > finalPrice ? basePrice : null,
