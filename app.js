@@ -1483,7 +1483,55 @@ document.addEventListener("DOMContentLoaded", () => {
                           id: 7, name: 'اشتراكات المشاهدة', icon: 'fa-tv' },
                         { keys: ['رقم وهمي','تفعيل','otp','sms','verify','sim','سيم','activation','number'],
                           id: 19, name: 'تفعيل الأرقام', icon: 'fa-sms' },
-                        { keys: ['شام','s                    function getSubCategory(name, categoryName) {
+                        { keys: ['شام','shamna','sham','حوالة','syriatel','سيريتل','mtn','اتصالات','شحن خط','رصيد خط'],
+                          id: 20, name: 'الشام كاش والحوالات', icon: 'fa-money-bill-wave' },
+                        { keys: ['paypal','بايبال','paysera','بايسيرا','payoneer','wise','skrill','credit card','بطاقة بنكية'],
+                          id: 4, name: 'الدفع الإلكتروني', icon: 'fa-credit-card' },
+                        { keys: ['apple','أبل','itunes','google play','جوجل بلاي','amazon','أمازون','steam wallet','gift card','بطاقة هدية','قوقل','ايتونز','ابل'],
+                          id: 5, name: 'المتاجر الرقمية', icon: 'fa-store' },
+                        { keys: ['متابعين','followers','لايكات','likes','views','مشاهدات','اشتراكات','subscribers','سوشل','social'],
+                          id: 37, name: 'السوشل ميديا', icon: 'fa-share-alt' },
+                    ];
+
+                    function getSmartCategory(name, categoryName, parentId) {
+                        const lowerText = (name + ' ' + categoryName).toLowerCase();
+                        for (const cat of CATEGORY_KEYWORD_MAP) {
+                            if (cat.keys.some(k => lowerText.includes(k))) {
+                                return { id: cat.id, name: cat.name, icon: cat.icon };
+                            }
+                        }
+                        return { id: parentId || 99, name: categoryName || 'خدمات متنوعة', icon: 'fa-bolt' };
+                    }
+                    
+                    // --- 4. خريطة الأقسام الفرعية (Subcategories) ---
+                    const SUBCATEGORY_MAP = [
+                        { keys: ['pubg', 'ببجي', 'بابجي', 'uc'], name: 'ببجي موبايل - PUBG Mobile' },
+                        { keys: ['free fire', 'فري فاير', 'garena'], name: 'فري فاير - Free Fire' },
+                        { keys: ['roblox', 'روبلوكس', 'robux'], name: 'روبلوكس - Roblox' },
+                        { keys: ['mobile legends', 'موبايل ليجندز', 'mlbb'], name: 'موبايل ليجندز - Mobile Legends' },
+                        { keys: ['clash', 'كلاش'], name: 'كلاش أوف كلانس/رويال - Clash' },
+                        { keys: ['fortnite', 'فورتنايت'], name: 'فورتنايت - Fortnite' },
+                        { keys: ['lol', 'league', 'ليج'], name: 'ليج أوف ليجندز - LOL' },
+                        { keys: ['tiktok', 'تيك توك', 'tikto'], name: 'تيك توك - TikTok' },
+                        { keys: ['likee', 'لايكي'], name: 'لايكي - Likee' },
+                        { keys: ['netflix', 'نتفليكس'], name: 'نتفليكس - Netflix' },
+                        { keys: ['spotify', 'سبوتيفاي'], name: 'سبوتيفاي - Spotify' },
+                        { keys: ['youtube', 'يوتيوب'], name: 'يوتيوب - YouTube' },
+                        { keys: ['telegram', 'تيليجرام', 'تلغرام'], name: 'تيليجرام - Telegram' },
+                        { keys: ['instagram', 'انستقرام', 'انستغرام'], name: 'إنستقرام - Instagram' },
+                        { keys: ['facebook', 'فيسبوك', 'fb'], name: 'فيسبوك - Facebook' },
+                        { keys: ['شام', 'shamna', 'sham cash'], name: 'الشام كاش - ShamCash' },
+                        { keys: ['paypal', 'بايبال'], name: 'باي بال - PayPal' },
+                        { keys: ['playstation', 'سوني', 'ps4', 'ps5', 'psn'], name: 'بلايستيشن - PlayStation' },
+                        { keys: ['xbox', 'إكسبوكس'], name: 'إكسبوكس - Xbox' },
+                        { keys: ['steam', 'ستيم'], name: 'ستيم - Steam' },
+                        { keys: ['apple', 'أبل', 'itunes'], name: 'أبل - Apple/iTunes' },
+                        { keys: ['google', 'جوجل بلاي'], name: 'جوجل بلاي - Google Play' },
+                        { keys: ['amazon', 'أمازون'], name: 'أمازون - Amazon' },
+                        { keys: ['سيم', 'sim', 'رقم وهمي', 'تفعيل', 'number', 'activation', 'otp', 'verify'], name: 'تفعيل أرقام - Virtual Numbers' }
+                    ];
+
+                    function getSubCategory(name, categoryName) {
                         const lowerText = (name + ' ' + categoryName).toLowerCase();
                         for (const sub of SUBCATEGORY_MAP) {
                             if (sub.keys.some(k => lowerText.includes(k))) {
