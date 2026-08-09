@@ -1596,27 +1596,6 @@ document.addEventListener("DOMContentLoaded", () => {
                         };
                     });
 
-                    // --- 7. بناء CATEGORIES_LIST ديناميكياً من الخدمات الفعلية ---tnite' },
-                        { keys: ['lol', 'league', 'ليج'], name: 'ليج أوف ليجندز - LOL' },
-                        { keys: ['tiktok', 'تيك توك', 'tikto'], name: 'تيك توك - TikTok' },
-                        { keys: ['likee', 'لايكي'], name: 'لايكي - Likee' },
-                        { keys: ['netflix', 'نتفليكس'], name: 'نتفليكس - Netflix' },
-                        { keys: ['spotify', 'سبوتيفاي'], name: 'سبوتيفاي - Spotify' },
-                        { keys: ['youtube', 'يوتيوب'], name: 'يوتيوب - YouTube' },
-                        { keys: ['telegram', 'تيليجرام', 'تلغرام'], name: 'تيليجرام - Telegram' },
-                        { keys: ['instagram', 'انستقرام', 'انستغرام'], name: 'إنستقرام - Instagram' },
-                        { keys: ['facebook', 'فيسبوك', 'fb'], name: 'فيسبوك - Facebook' },
-                        { keys: ['شام', 'shamna', 'sham cash'], name: 'الشام كاش - ShamCash' },
-                        { keys: ['paypal', 'بايبال'], name: 'باي بال - PayPal' },
-                        { keys: ['playstation', 'سوني', 'ps4', 'ps5', 'psn'], name: 'بلايستيشن - PlayStation' },
-                        { keys: ['xbox', 'إكسبوكس'], name: 'إكسبوكس - Xbox' },
-                        { keys: ['steam', 'ستيم'], name: 'ستيم - Steam' },
-                        { keys: ['apple', 'أبل', 'itunes'], name: 'أبل - Apple/iTunes' },
-                        { keys: ['google', 'جوجل بلاي'], name: 'جوجل بلاي - Google Play' },
-                        { keys: ['amazon', 'أمازون'], name: 'أمازون - Amazon' },
-                        { keys: ['سيم', 'sim', 'رقم وهمي', 'تفعيل', 'number', 'activation', 'otp', 'verify'], name: 'تفعيل أرقام - Virtual Numbers' }
-                    ];
-
 
                     // --- 5. بناء CATEGORIES_LIST ديناميكياً من الخدمات الفعلية ---
                     const usedCatIds = new Set(newServices.map(s => s.categoryId));
