@@ -1,11 +1,15 @@
 document.addEventListener("DOMContentLoaded", () => {
-    let currentCategoryId = 0;
+    let currentCategoryId = 0; // Legacy
     let selectedService = null;
     let currentUser = null; // { email, role, balance, name }
     let currentAuthMode = "login";
     let editingUserId = null;
 
-    // Load or initialize persistent state from localStorage
+    // --- State Management for 4-Level Store Navigation ---
+    window.currentStoreLevel = 1;
+    window.selectedStoreCategory = null; // e.g. "شحن الألعاب"
+    window.selectedStoreSubCategory = null; // e.g. "ببجي موبايل - PUBG Mobile"
+    window.selectedStoreShippingType = null; // e.g. "ببجي عالمية شحن يدوي"
     let storedServices = localStorage.getItem("hagaaty_services");
     if (storedServices) {
         try { window.SERVICES_DATA = JSON.parse(storedServices); } catch(e) {}
@@ -302,6 +306,279 @@ document.addEventListener("DOMContentLoaded", () => {
             if (userPortalEmailDisplay) userPortalEmailDisplay.textContent = currentUser.email;
             if (profileEmailInput) profileEmailInput.value = currentUser.email;
             if (profileNameInput) profileNameInput.value = currentUser.name;
+        }
+    }
+
+    // ============================================================
+    // 🌐 NAVIGATION & 4-LEVEL DRILL-DOWN RENDERING
+    // ============================================================
+
+    window.currentStoreLevel = 1;
+    window.selectedStoreCategory = null;
+    window.selectedStoreSubCategory = null;
+    window.selectedStoreShippingType = null;
+
+    window.goToLevel = function(level, param = null) {
+        window.currentStoreLevel = level;
+        const dynamicGrid = document.getElementById('storeDynamicGrid');
+        const bc = document.getElementById('storeBreadcrumb');
+        const bcL2 = document.getElementById('bcLevel2');
+        const bcL2Text = document.getElementById('bcLevel2Text');
+        const bcL3 = document.getElementById('bcLevel3');
+        const bcL3Text = document.getElementById('bcLevel3Text');
+        const bcL4 = document.getElementById('bcLevel4');
+        const bcL4Text = document.getElementById('bcLevel4Text');
+        
+        const secTitle = document.getElementById('sectionTitle');
+        const secSubtitle = document.getElementById('sectionSubtitle');
+
+        if (!dynamicGrid) return;
+        dynamicGrid.innerHTML = '';
+
+        if (level === 1) {
+            window.selectedStoreCategory = null;
+            window.selectedStoreSubCategory = null;
+            window.selectedStoreShippingType = null;
+            
+            bc.style.display = 'none';
+            bcL2.style.display = 'none';
+            bcL3.style.display = 'none';
+            bcL4.style.display = 'none';
+            
+            secTitle.innerHTML = '<i class="fas fa-th-large"></i> الأقسام الرئيسية';
+            secSubtitle.innerHTML = '<i class="fas fa-bolt" style="color: var(--accent-gold);"></i> اختر القسم المناسب لك';
+            
+            renderLevel1_Categories();
+        } 
+        else if (level === 2) {
+            if (param) window.selectedStoreCategory = param;
+            window.selectedStoreSubCategory = null;
+            window.selectedStoreShippingType = null;
+            
+            bc.style.display = 'flex';
+            bcL2.style.display = 'block';
+            bcL2Text.textContent = window.selectedStoreCategory;
+            bcL3.style.display = 'none';
+            bcL4.style.display = 'none';
+            
+            secTitle.innerHTML = `<i class="fas fa-gamepad"></i> قسم ${window.selectedStoreCategory}`;
+            secSubtitle.innerHTML = '<i class="fas fa-hand-pointer" style="color: var(--accent-cyan);"></i> اختر اللعبة أو الخدمة الفرعية';
+            
+            renderLevel2_SubCategories();
+        }
+        else if (level === 3) {
+            if (param) window.selectedStoreSubCategory = param;
+            window.selectedStoreShippingType = null;
+            
+            bc.style.display = 'flex';
+            bcL2.style.display = 'block';
+            bcL3.style.display = 'block';
+            bcL3Text.textContent = window.selectedStoreSubCategory;
+            bcL4.style.display = 'none';
+            
+            secTitle.innerHTML = `<i class="fas fa-layer-group"></i> طرق شحن ${window.selectedStoreSubCategory}`;
+            secSubtitle.innerHTML = '<i class="fas fa-truck-fast" style="color: var(--accent-gold);"></i> اختر طريقة الشحن المناسبة';
+            
+            renderLevel3_ShippingTypes();
+        }
+        else if (level === 4) {
+            if (param) window.selectedStoreShippingType = param;
+            
+            bc.style.display = 'flex';
+            bcL2.style.display = 'block';
+            bcL3.style.display = 'block';
+            bcL4.style.display = 'block';
+            bcL4Text.textContent = window.selectedStoreShippingType;
+            
+            secTitle.innerHTML = `<i class="fas fa-box-open"></i> باقات ${window.selectedStoreShippingType}`;
+            secSubtitle.innerHTML = '<i class="fas fa-shopping-cart" style="color: var(--accent-green);"></i> اختر الباقة المطلوبة لإتمام الشراء';
+            
+            renderLevel4_Products();
+        }
+    };
+
+    function renderLevel1_Categories() {
+        const dynamicGrid = document.getElementById('storeDynamicGrid');
+        if (!dynamicGrid) return;
+
+        const categoriesMap = new Map();
+        SERVICES_DATA.forEach(srv => {
+            if (srv.available) {
+                if (!categoriesMap.has(srv.categoryName)) {
+                    categoriesMap.set(srv.categoryName, { name: srv.categoryName, count: 0, image: srv.image });
+                }
+                categoriesMap.get(srv.categoryName).count++;
+            }
+        });
+
+        if (categoriesMap.size === 0) {
+            dynamicGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 50px; color: var(--text-muted);">لا توجد أقسام متاحة حالياً.</div>`;
+            return;
+        }
+
+        dynamicGrid.innerHTML = Array.from(categoriesMap.values()).map(cat => `
+            <div class="service-card" style="cursor: pointer; text-align: center;" onclick="goToLevel(2, '${cat.name.replace(/'/g, "\\'")}')">
+                <div class="card-img-wrapper" style="height: 150px;">
+                    <img src="${cat.image}" alt="${cat.name}" class="card-img" />
+                </div>
+                <div class="card-body">
+                    <h3 class="card-title" style="font-size: 18px; margin: 10px 0;">${cat.name}</h3>
+                    <div style="color: var(--accent-cyan); font-size: 13px;">${cat.count} خدمة فرعية متاح</div>
+                    <button class="btn-buy" style="margin-top: 15px; width: 100%; justify-content: center;">
+                        تصفح القسم <i class="fas fa-arrow-left" style="margin-right: 5px;"></i>
+                    </button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function renderLevel2_SubCategories() {
+        const dynamicGrid = document.getElementById('storeDynamicGrid');
+        const items = SERVICES_DATA.filter(s => s.available && s.categoryName === window.selectedStoreCategory);
+        
+        const subCatsMap = new Map();
+        items.forEach(srv => {
+            if (!subCatsMap.has(srv.subCategory)) {
+                subCatsMap.set(srv.subCategory, { name: srv.subCategory, count: 0, image: srv.image });
+            }
+            subCatsMap.get(srv.subCategory).count++;
+        });
+
+        dynamicGrid.innerHTML = Array.from(subCatsMap.values()).map(sub => `
+            <div class="service-card" style="cursor: pointer; text-align: center; background: rgba(20,25,40,0.8); border: 1px solid var(--border-glow);" onclick="goToLevel(3, '${sub.name.replace(/'/g, "\\'")}')">
+                <div class="card-img-wrapper" style="height: 140px; border-radius: 50%; width: 140px; margin: 20px auto 10px; overflow: hidden; border: 3px solid rgba(0, 242, 254, 0.3);">
+                    <img src="${sub.image}" alt="${sub.name}" class="card-img" style="height: 100%; object-fit: cover;" />
+                </div>
+                <div class="card-body" style="padding-top: 0;">
+                    <h3 class="card-title" style="font-size: 18px; margin-bottom: 5px; color: #fff;">${sub.name}</h3>
+                    <div style="color: var(--text-secondary); font-size: 13px; margin-bottom: 15px;">يحتوي ${sub.count} باقة متوفرة</div>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function renderLevel3_ShippingTypes() {
+        const dynamicGrid = document.getElementById('storeDynamicGrid');
+        const items = SERVICES_DATA.filter(s => s.available && s.categoryName === window.selectedStoreCategory && s.subCategory === window.selectedStoreSubCategory);
+        
+        const typesMap = new Map();
+        items.forEach(srv => {
+            const typeName = srv.shippingType || srv.subCategory;
+            if (!typesMap.has(typeName)) {
+                typesMap.set(typeName, { name: typeName, count: 0, image: srv.image });
+            }
+            typesMap.get(typeName).count++;
+        });
+
+        dynamicGrid.innerHTML = Array.from(typesMap.values()).map(type => `
+            <div class="service-card" style="cursor: pointer;" onclick="goToLevel(4, '${type.name.replace(/'/g, "\\'")}')">
+                <div class="card-body" style="text-align: center; padding: 30px 20px;">
+                    <i class="fas fa-shipping-fast" style="font-size: 40px; color: var(--accent-gold); margin-bottom: 15px;"></i>
+                    <h3 class="card-title" style="font-size: 18px; color: var(--accent-cyan);">${type.name}</h3>
+                    <div style="color: var(--text-muted); font-size: 13px; margin-top: 10px;">${type.count} منتجات متاحة</div>
+                    <button class="btn-buy" style="margin-top: 20px; width: 100%; justify-content: center; background: rgba(0, 242, 254, 0.1); color: var(--accent-cyan);">
+                        عرض المنتجات
+                    </button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function renderLevel4_Products() {
+        const dynamicGrid = document.getElementById('storeDynamicGrid');
+        const items = SERVICES_DATA.filter(s => 
+            s.available && 
+            s.categoryName === window.selectedStoreCategory && 
+            s.subCategory === window.selectedStoreSubCategory && 
+            (s.shippingType || s.subCategory) === window.selectedStoreShippingType
+        );
+
+        if (items.length === 0) {
+            dynamicGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 50px;">عذراً، لا توجد باقات متوفرة حالياً في هذا القسم.</div>`;
+            return;
+        }
+
+        dynamicGrid.innerHTML = items.map(srv => `
+            <div class="service-card">
+                <div class="card-img-wrapper" style="height: 120px;">
+                    <img src="${srv.image}" alt="${srv.productName}" class="card-img" />
+                    <span class="card-badge">${srv.badge}</span>
+                </div>
+                <div class="card-body">
+                    <span class="card-category">${srv.shippingType || srv.subCategory}</span>
+                    <h3 class="card-title" style="font-size: 16px;">${srv.productName || srv.name}</h3>
+                    <div class="card-info" style="margin-top: 5px;">
+                        <i class="far fa-clock"></i>
+                        <span>${srv.deliveryTime}</span>
+                    </div>
+                    <div class="card-footer" style="margin-top: 15px;">
+                        <div class="card-price">
+                            <span class="current-price">$${parseFloat(srv.price).toFixed(2)}</span>
+                            ${srv.oldPrice ? `<span class="old-price">$${parseFloat(srv.oldPrice).toFixed(2)}</span>` : ''}
+                        </div>
+                        <button class="btn-buy" onclick="openOrderModal(${srv.id})">
+                            <i class="fas fa-shopping-cart"></i> شراء
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function renderSearchResults(items) {
+        const dynamicGrid = document.getElementById('storeDynamicGrid');
+        if (!dynamicGrid) return;
+        
+        if (items.length === 0) {
+            dynamicGrid.innerHTML = `
+                <div style="grid-column: 1/-1; text-align: center; padding: 50px; color: var(--text-muted);">
+                    <i class="fas fa-search-minus" style="font-size: 48px; margin-bottom: 16px;"></i>
+                    <p>لا توجد خدمات مطابقة لبحثك في حاجاتي...</p>
+                </div>
+            `;
+            return;
+        }
+
+        dynamicGrid.innerHTML = items.map(srv => `
+            <div class="service-card">
+                <div class="card-img-wrapper" style="height: 120px;">
+                    <img src="${srv.image}" alt="${srv.name}" class="card-img" />
+                    <span class="card-badge">${srv.badge}</span>
+                </div>
+                <div class="card-body">
+                    <span class="card-category">${srv.subCategory || srv.categoryName}</span>
+                    <h3 class="card-title" style="font-size: 15px;">${srv.name}</h3>
+                    <div class="card-footer" style="margin-top: 15px;">
+                        <div class="card-price">
+                            <span class="current-price">$${parseFloat(srv.price).toFixed(2)}</span>
+                        </div>
+                        <button class="btn-buy" onclick="openOrderModal(${srv.id})">
+                            طلب الخدمة
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function filterServices() {
+        const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+        if (query === "") {
+            goToLevel(window.currentStoreLevel || 1, 
+                window.currentStoreLevel === 2 ? window.selectedStoreCategory :
+                window.currentStoreLevel === 3 ? window.selectedStoreSubCategory :
+                window.currentStoreLevel === 4 ? window.selectedStoreShippingType : null);
+        } else {
+            document.getElementById('storeBreadcrumb').style.display = 'none';
+            document.getElementById('storeSectionHeader').style.display = 'none';
+            
+            const filtered = SERVICES_DATA.filter(srv => 
+                srv.available && (
+                srv.name.toLowerCase().includes(query) || 
+                (srv.categoryName && srv.categoryName.toLowerCase().includes(query)) ||
+                (srv.subCategory && srv.subCategory.toLowerCase().includes(query))
+            ));
+            renderSearchResults(filtered);
         }
     }
 
@@ -1206,35 +1483,72 @@ document.addEventListener("DOMContentLoaded", () => {
                           id: 7, name: 'اشتراكات المشاهدة', icon: 'fa-tv' },
                         { keys: ['رقم وهمي','تفعيل','otp','sms','verify','sim','سيم','activation','number'],
                           id: 19, name: 'تفعيل الأرقام', icon: 'fa-sms' },
-                        { keys: ['شام','shamna','sham','حوالة','syriatel','سيريتل','mtn','اتصالات','شحن خط','رصيد خط'],
-                          id: 20, name: 'الشام كاش والحوالات', icon: 'fa-money-bill-wave' },
-                        { keys: ['paypal','بايبال','paysera','بايسيرا','payoneer','wise','skrill','credit card','بطاقة بنكية'],
-                          id: 4, name: 'الدفع الإلكتروني', icon: 'fa-credit-card' },
-                        { keys: ['apple','أبل','itunes','google play','جوجل بلاي','amazon','أمازون','steam wallet','gift card','بطاقة هدية','قوقل','ايتونز','ابل'],
-                          id: 5, name: 'المتاجر الرقمية', icon: 'fa-store' },
-                        { keys: ['متابعين','followers','لايكات','likes','views','مشاهدات','اشتراكات','subscribers','سوشل','social'],
-                          id: 37, name: 'السوشل ميديا', icon: 'fa-share-alt' },
-                    ];
-
-                    function getSmartCategory(name, categoryName, parentId) {
+                        { keys: ['شام','s                    function getSubCategory(name, categoryName) {
                         const lowerText = (name + ' ' + categoryName).toLowerCase();
-                        for (const cat of CATEGORY_KEYWORD_MAP) {
-                            if (cat.keys.some(k => lowerText.includes(k))) {
-                                return { id: cat.id, name: cat.name, icon: cat.icon };
+                        for (const sub of SUBCATEGORY_MAP) {
+                            if (sub.keys.some(k => lowerText.includes(k))) {
+                                return sub.name;
                             }
                         }
-                        // إذا لم تتطابق أي كلمة مفتاحية، نستخدم اسم القسم كما هو
-                        return { id: parentId || 99, name: categoryName || 'خدمات متنوعة', icon: 'fa-bolt' };
+                        return categoryName || 'خدمات متنوعة';
                     }
 
-                    // --- 4. خريطة الأقسام الفرعية (Subcategories) ---
-                    const SUBCATEGORY_MAP = [
-                        { keys: ['pubg', 'ببجي', 'بابجي', 'uc'], name: 'ببجي موبايل - PUBG Mobile' },
-                        { keys: ['free fire', 'فري فاير', 'garena'], name: 'فري فاير - Free Fire' },
-                        { keys: ['roblox', 'روبلوكس', 'robux'], name: 'روبلوكس - Roblox' },
-                        { keys: ['mobile legends', 'موبايل ليجندز', 'mlbb'], name: 'موبايل ليجندز - Mobile Legends' },
-                        { keys: ['clash', 'كلاش'], name: 'كلاش أوف كلانس/رويال - Clash' },
-                        { keys: ['fortnite', 'فورتنايت'], name: 'فورتنايت - Fortnite' },
+                    // --- 5. استخراج نوع الشحن (Shipping Type) والمنتج النهائي ---
+                    function getShippingTypeAndProduct(name) {
+                        // نحاول فصل الاسم باستخدام "-" أو "–"
+                        const parts = name.split(/-|–/);
+                        if (parts.length > 1) {
+                            const type = parts[0].trim();
+                            const prod = parts.slice(1).join(' - ').trim();
+                            return { type: type, product: prod };
+                        }
+                        
+                        // إذا لم نجد الشريطة، نحاول البحث عن أول رقم في الكلمة لفصلها
+                        const match = name.match(/^(.*?)\s*(\d+.*)$/);
+                        if (match) {
+                            return { type: match[1].trim(), product: match[2].trim() };
+                        }
+
+                        // في أسوأ الأحوال
+                        return { type: 'شحن مباشر - Direct', product: name };
+                    }
+
+                    // --- 6. تنفيذ عملية التحويل الكاملة ---
+                    const newServices = productsArray.map((item, index) => {
+                        const rawName = item.name || 'خدمة غير معروفة';
+                        const rawCategoryName = item.category_name || '';
+                        const parentId = item.parent_id || 0;
+
+                        const smartCat = getSmartCategory(rawName, rawCategoryName, parentId);
+                        const subCat = getSubCategory(rawName, rawCategoryName);
+                        const typeInfo = getShippingTypeAndProduct(rawName);
+
+                        const rawPrice = parseFloat(item.price || item.base_price || 0);
+                        const finalPrice = parseFloat((rawPrice * (1 + profitMargin / 100)).toFixed(2));
+                        const basePrice = item.base_price ? parseFloat((parseFloat(item.base_price) * 1.15).toFixed(2)) : null;
+
+                        return {
+                            id: item.id || (5000 + index),
+                            categoryId: smartCat.id,
+                            categoryName: smartCat.name,
+                            subCategory: subCat,
+                            shippingType: typeInfo.type,
+                            productName: typeInfo.product,
+                            name: rawName,
+                            price: finalPrice,
+                            oldPrice: basePrice && basePrice > finalPrice ? basePrice : null,
+                            image: getSmartImage(rawName, rawCategoryName, item.category_img || ''),
+                            badge: getSmartBadge(rawName, finalPrice, index),
+                            inputLabel: (item.params && item.params[0]) ? item.params[0] : 'معرّف الحساب / Player ID',
+                            inputPlaceholder: `أدخل ${(item.params && item.params[0]) ? item.params[0] : 'المعرّف هنا'}...`,
+                            deliveryTime: 'فوري تلقائي',
+                            available: item.available !== false,
+                            productType: item.product_type || 'package',
+                            qtyValues: item.qty_values || null
+                        };
+                    });
+
+                    // --- 7. بناء CATEGORIES_LIST ديناميكياً من الخدمات الفعلية ---tnite' },
                         { keys: ['lol', 'league', 'ليج'], name: 'ليج أوف ليجندز - LOL' },
                         { keys: ['tiktok', 'تيك توك', 'tikto'], name: 'تيك توك - TikTok' },
                         { keys: ['likee', 'لايكي'], name: 'لايكي - Likee' },
@@ -1255,46 +1569,6 @@ document.addEventListener("DOMContentLoaded", () => {
                         { keys: ['سيم', 'sim', 'رقم وهمي', 'تفعيل', 'number', 'activation', 'otp', 'verify'], name: 'تفعيل أرقام - Virtual Numbers' }
                     ];
 
-                    function getSubCategory(name, categoryName) {
-                        const lowerText = (name + ' ' + categoryName).toLowerCase();
-                        for (const sub of SUBCATEGORY_MAP) {
-                            if (sub.keys.some(k => lowerText.includes(k))) {
-                                return sub.name;
-                            }
-                        }
-                        return categoryName || 'خدمات متنوعة';
-                    }
-
-                    // --- 5. تنفيذ عملية التحويل الكاملة ---
-                    const newServices = productsArray.map((item, index) => {
-                        const rawName = item.name || 'خدمة غير معروفة';
-                        const rawCategoryName = item.category_name || '';
-                        const parentId = item.parent_id || 0;
-
-                        const smartCat = getSmartCategory(rawName, rawCategoryName, parentId);
-                        const subCat = getSubCategory(rawName, rawCategoryName);
-                        const rawPrice = parseFloat(item.price || item.base_price || 0);
-                        const finalPrice = parseFloat((rawPrice * (1 + profitMargin / 100)).toFixed(2));
-                        const basePrice = item.base_price ? parseFloat((parseFloat(item.base_price) * 1.15).toFixed(2)) : null;
-
-                        return {
-                            id: item.id || (5000 + index),
-                            categoryId: smartCat.id,
-                            categoryName: smartCat.name,
-                            subCategory: subCat,
-                            name: rawName,
-                            price: finalPrice,
-                            oldPrice: basePrice && basePrice > finalPrice ? basePrice : null,
-                            image: getSmartImage(rawName, rawCategoryName, item.category_img || ''),
-                            badge: getSmartBadge(rawName, finalPrice, index),
-                            inputLabel: (item.params && item.params[0]) ? item.params[0] : 'معرّف الحساب / Player ID',
-                            inputPlaceholder: `أدخل ${(item.params && item.params[0]) ? item.params[0] : 'المعرّف هنا'}...`,
-                            deliveryTime: 'فوري تلقائي',
-                            available: item.available !== false,
-                            productType: item.product_type || 'package',
-                            qtyValues: item.qty_values || null
-                        };
-                    });
 
                     // --- 5. بناء CATEGORIES_LIST ديناميكياً من الخدمات الفعلية ---
                     const usedCatIds = new Set(newServices.map(s => s.categoryId));
@@ -1509,8 +1783,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (searchInput) searchInput.addEventListener("input", filterServices);
 
     // Init App
-    renderCategories();
-    filterServices();
+    goToLevel(1); // يبدأ من المستوى الأول دائماً
     updateHeaderAuthState();
     loadPaymentSettings();    // تحميل أرقام التحويل المحفوظة في لوحة الأدمن
     updateDepositInfo();      // تحديث صندوق معلومات الدفع للعميل فوراً

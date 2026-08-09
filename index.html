@@ -79,20 +79,23 @@
             </div>
         </section>
 
-        <div class="categories-wrapper">
-            <div class="categories-grid" id="categoriesGrid">
-                <!-- Dynamic categories -->
-            </div>
-        </div>
-
         <main class="main-container">
-            <div class="section-header">
-                <h2 class="section-title" id="sectionTitle"><i class="fas fa-th-large"></i> خدمات منصة حاجاتي HAGAATY</h2>
-                <span style="font-size: 13px; color: var(--text-secondary);"><i class="fas fa-bolt" style="color: var(--accent-gold);"></i> تنفيذ فوري وحصري</span>
+            <!-- مسار التنقل (Breadcrumb) -->
+            <div id="storeBreadcrumb" style="display: none; background: rgba(11,15,25,0.7); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 15px; margin-bottom: 20px; align-items: center; gap: 10px; font-size: 14px; color: var(--text-secondary);">
+                <span style="cursor: pointer; color: var(--accent-cyan); font-weight: bold; transition: 0.2s;" onclick="goToLevel(1)"><i class="fas fa-home"></i> الرئيسية</span>
+                <span id="bcLevel2" style="display: none;"> <i class="fas fa-chevron-left" style="font-size: 10px; margin: 0 8px;"></i> <span style="cursor: pointer; color: #fff; transition: 0.2s;" onclick="goToLevel(2)" id="bcLevel2Text"></span></span>
+                <span id="bcLevel3" style="display: none;"> <i class="fas fa-chevron-left" style="font-size: 10px; margin: 0 8px;"></i> <span style="cursor: pointer; color: #fff; transition: 0.2s;" onclick="goToLevel(3)" id="bcLevel3Text"></span></span>
+                <span id="bcLevel4" style="display: none;"> <i class="fas fa-chevron-left" style="font-size: 10px; margin: 0 8px;"></i> <span style="color: var(--accent-gold);" id="bcLevel4Text"></span></span>
             </div>
 
-            <div class="services-grid" id="servicesGrid">
-                <!-- Dynamic service cards -->
+            <div class="section-header" id="storeSectionHeader">
+                <h2 class="section-title" id="sectionTitle"><i class="fas fa-th-large"></i> الأقسام الرئيسية</h2>
+                <span id="sectionSubtitle" style="font-size: 13px; color: var(--text-secondary);"><i class="fas fa-bolt" style="color: var(--accent-gold);"></i> اختر القسم المناسب لك</span>
+            </div>
+
+            <!-- الحاوية الديناميكية لجميع المستويات -->
+            <div class="services-grid" id="storeDynamicGrid">
+                <!-- Dynamic cards will be rendered here based on the level -->
             </div>
         </main>
     </div>
